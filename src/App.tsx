@@ -38,6 +38,10 @@ import { useOffline } from './useOffline'
 
 type Screen = keyof typeof screens
 const traditional = { common, decades }
+function newPlanId() {
+  // Local identifiers also work on WebViews predating crypto.randomUUID.
+  return Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+}
 function details(step: Step, book: typeof traditional) {
   const d = book.decades[step.decade]
   const item = step.item
@@ -78,7 +82,7 @@ export default function App() {
   const image = useImages(local)
   const book = local ?? traditional
   const steps = useMemo(() => sequence(s.active), [s.active])
-  const screen = stack.at(-1)
+  const screen = stack[stack.length - 1]
   function open(panel: Screen) {
     navigate([...stack, panel])
   }
@@ -111,12 +115,20 @@ export default function App() {
   }, [screen])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = s.theme
-    document
-      .querySelector('meta[name=theme-color]')
-      ?.setAttribute(
-        'content',
-        getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
-      )
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const syncColor = () => {
+      document
+        .querySelector('meta[name=theme-color]')
+        ?.setAttribute(
+          'content',
+          getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
+        )
+    }
+    syncColor()
+    if (s.theme === 'auto') {
+      system.addEventListener('change', syncColor)
+      return () => system.removeEventListener('change', syncColor)
+    }
   }, [s.theme])
   const isFive = s.isFive
   const list = isFive ? five : steps
@@ -302,7 +314,7 @@ export default function App() {
       <button
         type="button"
         className="option"
-        onClick={() => edit({ ...candidate, id: crypto.randomUUID(), name: t.personalName })}
+        onClick={() => edit({ ...candidate, id: newPlanId(), name: t.personalName })}
       >
         {t.copy}
         <ChevronRight />
@@ -522,7 +534,7 @@ export default function App() {
               <button
                 type="button"
                 className="link"
-                onClick={() => edit({ ...s.active, id: crypto.randomUUID(), name: t.personalName })}
+                onClick={() => edit({ ...s.active, id: newPlanId(), name: t.personalName })}
               >
                 {t.create}
               </button>
