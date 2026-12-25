@@ -1,0 +1,6 @@
+.DS_Store
+*.epub
+/private/
+.env
+.env.*
+!.env.example
