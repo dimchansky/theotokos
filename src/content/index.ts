@@ -12,6 +12,12 @@ export const edition: Edition = russian
 export const {
   lang,
   common,
+  introduction,
+  openingNotice,
+  fiveIntroduction,
+  worthy,
+  bookPlans,
+  isBook,
   decades,
   five,
   reader,

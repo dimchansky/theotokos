@@ -1,5 +1,31 @@
+import { createHash } from 'node:crypto'
 import { expect, type Page, test } from '@playwright/test'
-import { five } from '../src/content/five'
+import reference from '../src/book.sha256.json' with { type: 'json' }
+
+const five = [
+  'Слава Тебе, Христу Богу моему',
+  'Сподоби, Господи',
+  'Боже, милостив буди мне',
+  'Молитва ко Господу Иисусу Христу',
+  'Царю Небесный',
+  'Трисвятое',
+  'Слава Отцу и Сыну и Святому Духу',
+  ...[
+    'Пророчество Симеона',
+    'Поиски Отрока Иисуса в Иерусалиме',
+    'Весть о взятии Христа под стражу',
+    'Распятие Господа',
+    'Положение во гроб',
+  ].flatMap((t) => ['Отче наш', 'Богородице Дево, радуйся', t]),
+  'О Премилостивая Дево',
+  'Земные радости',
+  'Небесные радости',
+  'И мне, недостойному',
+  'От скверных устен моих',
+  'Перед образом Богородицы',
+  'Достойно есть',
+  'Благодарение',
+]
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
@@ -42,6 +68,7 @@ test('Краткие прошения начинаются с двух моли�
 
   const thirteenth = await section(page, /^13\. Сошествие/)
   await thirteenth.getByRole('button', { name: 'Сердце чисто' }).click()
+  await button(page, 'Читать отсюда').click()
   await page.reload()
   await expect(button(page, 'Содержание · Десяток 13 из 15')).toBeVisible()
   await expect(title).toHaveText('Сердце чисто')
@@ -53,6 +80,8 @@ test('Сохранённая копия меняет только второй �
   page,
 }) => {
   await page.goto('./')
+  await preview(page, /^С песнопениями/)
+  await button(page, 'Начать правило').click()
   await preview(page, /^На Канавке/)
   await button(page, 'Создать свою копию').click()
   const dialog = page.getByRole('dialog')
@@ -73,6 +102,7 @@ test('Сохранённая копия меняет только второй �
   await expect(button(page, /^Чётки\. Молитва 1 из 10/)).toBeVisible()
   const second = await section(page, /^2\. Введение/)
   await second.getByRole('button', { name: 'Отче наш' }).click()
+  await button(page, 'Читать отсюда').click()
   await button(page, /^Далее/).click()
   await expect(button(page, 'Содержание · Десяток 2 из 15')).toBeVisible()
   await expect(button(page, /^Чётки\. Молитва 1 из 10/)).toBeVisible()
@@ -88,11 +118,15 @@ test('Сохранённая копия меняет только второй �
 
 test('Оглавления ведут к отдельным молитвам, и у каждого правила своя закладка', async ({ page }) => {
   await page.goto('./')
+  await preview(page, /^С песнопениями/)
+  await button(page, 'Начать правило').click()
   const third = await section(page, /^3\. Благовещение/)
   await third.getByRole('button', { name: 'Тропарь, глас 4' }).click()
+  await button(page, 'Читать отсюда').click()
   await menu(page, /^Пяточисленные молитвы/)
   const fourth = await section(page, /^Четвёртая молитва$/)
   await fourth.getByRole('button', { name: '19. Распятие Господа' }).click()
+  await button(page, 'Читать отсюда').click()
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Распятие Господа')
   await expect(button(page, 'Содержание · Молитва 4 из 5')).toBeVisible()
@@ -108,6 +142,8 @@ test('Все 30 шагов Пяточисленных молитв можно з
   page,
 }) => {
   await page.goto('./')
+  await preview(page, /^С песнопениями/)
+  await button(page, 'Начать правило').click()
   await button(page, /^Далее/).click()
   await button(page, 'Далее').click()
   const bead = button(page, /^Чётки\. Молитва 2 из 10/)
@@ -117,7 +153,21 @@ test('Все 30 шагов Пяточисленных молитв можно з
   const next = button(page, /^Далее/)
   expect(five).toHaveLength(30)
   for (const [index, prayer] of five.entries()) {
-    await expect(heading).toHaveText(prayer.title)
+    await expect(heading).toHaveText(prayer)
+    const parts = await page.locator('.words').evaluate((box) => {
+      const text = (q: string) => box.querySelector(q)?.textContent ?? ''
+      return [
+        text('.note:has(+ .verse)'),
+        text('.written'),
+        text('.verse + .note'),
+        text('.verse .speech'),
+      ]
+    })
+    expect(parts[1]).toEqual(parts[3])
+    expect(createHash('sha256').update(parts.slice(0, 3).join('\u001f')).digest('hex')).toBe(
+      reference.five[index],
+    )
+    if (index === 27) await expect(page.locator('.words img')).toBeVisible()
     await expect(next).toContainText(index === 29 ? 'Завершить' : `Шаг ${index + 1} из 30`)
     await next.click()
   }

@@ -156,6 +156,8 @@ export function Editor({ base, onSave }: { base: Plan; onSave: (p: Plan) => void
           {t.customizeDecade}
         </button>
       )}
+      {(p.exceptions[12] ?? p.each).includes('psalm') &&
+        (p.exceptions[12] ?? p.each).includes('hymn') && <p role="status">{t.psalmHint}</p>}
       <h3>{t.afterRule}</h3>
       <Group items={p.after} change={(after) => set({ ...p, after })} />
       <p>{validPlan(p) ? t.savedPlanHint : t.incompletePrayer}</p>

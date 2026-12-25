@@ -1,117 +1,91 @@
-import { strFromU8, strToU8, zipSync } from 'fflate'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { importBook } from './book'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import reference from './book.sha256.json'
+import { five, fiveIntroduction, worthy } from './content/five'
+import { bookPsalm, common, decades, introduction, openingNotice } from './content/rule'
 
-// Synthetic chapters and JPEG headers only. No local book is needed in CI.
-function fixture() {
-  const files: Record<string, Uint8Array<ArrayBuffer>> = { mimetype: strToU8('application/epub+zip') }
-  function page(name: string, body: string) {
-    files[`OEBPS/Text/${name}.xhtml`] = strToU8(`<html><body>${body}</body></html>`)
-  }
-  const paragraphs = '<p>A</p><p>B</p><p>C</p>'
-  page('OtcheNash', `<h2>Title</h2>${paragraphs}`)
-  page('Description', `<h1>Title</h1><p>D</p>${paragraphs}${paragraphs}`)
-  page('MolitvaZaDuhOtca', `<h2>Title</h2>${paragraphs}`)
-  page('Molitva', `<h2>Title</h2>${paragraphs}`)
-  for (let i = 1; i <= 15; i++) {
-    const n = String(i).padStart(2, '0')
-    const header = `<h2>${i}. Test</h2><div><img src="../Images/icon${n}.jpg"/></div><p><i>Topic</i></p>`
-    const hymn = i === 7 || i === 8 ? '' : '<h3><b>Heading</b></h3>'
-    const note = '<p>Note</p>'
-    const extra = i === 9 ? note + note : i === 4 || i === 15 ? note : ''
-    const body = i === 13 ? `${note}${hymn}<p>Verse</p><p>Psalm</p>` : `${hymn}${extra}<p>Verse</p>`
-    page(`Desiatok${n}`, `${header}${body}<p><b>Request <i>${i}</i></b></p>`)
-    if (i !== 15) page(`Desiatok${n}details`, '<p><i>Story</i></p><p>Source</p>')
-    files[`OEBPS/Images/icon${n}.jpg`] = new Uint8Array([
-      0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 20, 0, 20, 1, 1, 17, 0, 0xff, 0xd9,
-    ])
-  }
-  return files
+// The reference was collated separately from the original XHTML and JPEGs.
+// Neither tools/book.py nor the test runner writes this file. See docs/prayers.md.
+function digest(value: string | Buffer) {
+  return createHash('sha256').update(value).digest('hex')
+}
+function fields(...values: string[]) {
+  return digest(values.join('\u001f'))
+}
+function fingerprint(d: (typeof decades)[number]) {
+  return fields(d.title, d.intention, d.hymnTitle, d.source, d.hymn, d.petition, d.story)
+}
+function picture(name: string) {
+  return digest(readFileSync(`public/icons/${name}.jpg`))
 }
 
-function archive(files: ReturnType<typeof fixture>) {
-  return new File([zipSync(files)], 'local.epub')
-}
+describe('Сверка с исходной книгой', () => {
+  it('сохраняет оба предисловия и полные тексты общих молитв', () => {
+    expect(fields(...introduction)).toBe(reference.introduction)
+    expect(fields(...fiveIntroduction)).toBe(reference.fiveIntroduction)
+    expect(
+      fields(openingNotice, common.father, common.doors, common.hail, common.spiritual, common.closing),
+    ).toBe(reference.common)
+    expect(common.spiritual.split('\n\n')).toHaveLength(3)
+    expect(common.closing.split('\n\n')).toHaveLength(3)
+    expect(common.hail).toBe(introduction[0])
+    expect(common.hail).toContain('благослове́нна')
+  })
 
-afterEach(() => vi.unstubAllGlobals())
+  it('сверяет каждое чтение, указание, прошение и рассказ вместе с подписью источника', () => {
+    expect(decades.map(fingerprint)).toEqual(reference.decades)
+    expect(decades.filter((d) => d.story)).toHaveLength(14)
+    expect(decades[14].story).toBe('')
+    expect(decades.flatMap((d, i) => (d.source ? [i + 1] : []))).toEqual([4, 9, 15])
+    expect(decades[6].hymn).toContain('Бог явися в сени')
+    expect(decades[7].hymn).toMatch(/^О Ма́ти на́ша Прекра́сная!/)
+    expect(fields(bookPsalm)).toBe(reference.psalm)
+    expect(decades[12].hymn.split(bookPsalm)).toHaveLength(2)
+  })
 
-describe('local EPUB import', () => {
-  it('keeps only plain text, distinguishes captions from prayers and decodes each icon locally', async () => {
-    const close = vi.fn()
-    vi.stubGlobal('createImageBitmap', async () => ({ close }))
-    const fetch = vi.fn()
-    vi.stubGlobal('fetch', fetch)
-    const files = fixture()
-    files['OEBPS/Images/cover.jpg'] = strToU8('ignored')
-    files['OEBPS/Text/Desiatok15details.xhtml'] = strToU8('ignored')
-    const book = await importBook(archive(files))
-    expect(fetch).not.toHaveBeenCalled()
-    expect(close).toHaveBeenCalledTimes(15)
-    expect(book.images).toHaveLength(15)
-    expect(book.images.every((blob) => blob.type === 'image/jpeg')).toBe(true)
-    expect(book.common).toEqual({
-      father: 'B',
-      doors: 'C',
-      hail: 'D',
-      spiritual: 'A\n\nB\n\nC',
-      closing: 'A\n\nB\n\nC',
-    })
-    expect(book.decades).toHaveLength(15)
-    for (const [i, d] of book.decades.entries()) {
-      expect(d.title).toBe('Test')
-      expect(d.story).toBe(i === 14 ? '' : 'Story\n\nSource')
-      expect(d.petition).toBe(`Request ${i + 1}`)
-      expect(d.hymn).toBe(i === 12 ? 'Verse\n\nPsalm' : 'Verse')
+  it('сверяет порядок, тексты и расположение указаний Пяточисленных молитв', () => {
+    expect(five.map((s) => fields(s.beforeNote ?? '', s.text, s.note ?? ''))).toEqual(reference.five)
+    expect(five.map((s) => s.part).join('')).toBe('000000011122233344455566666666')
+    expect(new Set(five.map((s) => s.id)).size).toBe(30)
+    expect(five.filter((s) => s.note === '(Поклон.)')).toHaveLength(8)
+    expect(five.filter((s) => s.beforeNote === 'По сем:')).toHaveLength(2)
+    expect(five.filter((s) => s.text.includes('Я́ко Твое́ есть Ца́рство'))).toHaveLength(5)
+    expect(five.filter((s) => s.text === common.hail)).toHaveLength(5)
+    expect(five[3].text).toContain('светы́х')
+    expect(five[23].title).toBe('Земные радости')
+    expect(five[24].title).toBe('Небесные радости')
+    for (const step of five.slice(23, 25)) expect(step.text.match(/^Ра́дуйся,/gm)).toHaveLength(7)
+    expect(five[24].text).toContain('просиява́ющая')
+    expect(five[25].text).toContain('препросла́вленно')
+    expect(five[27].id).toBe('image')
+    expect(five[28].id).toBe('worthy')
+    expect(five[28].text).toBe(worthy)
+  })
+
+  it('сверяет файлы 15 икон и обеих заставок по ссылкам в главах', () => {
+    expect(Object.keys(reference.icons)).toHaveLength(17)
+    for (const [name, expected] of Object.entries(reference.icons)) {
+      expect(picture(name), name).toBe(expected)
     }
   })
 
-  it('joins known split words only in their prayer, preserving letters and accents', async () => {
-    vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }))
-    const files = fixture()
-    function replace(chapter: string, from: string, to: string) {
-      const path = `OEBPS/Text/${chapter}.xhtml`
-      files[path] = strToU8(strFromU8(files[path]).replace(from, to))
-    }
-    replace('Desiatok04', 'Verse', 'Бого избран ней')
-    replace('Desiatok08', 'Verse', 'О трока, О Ма́ти!')
-    replace('Desiatok09', 'Verse', 'А гнца А гнице, по следова́ше')
-    replace('Desiatok09', 'Request', 'Богоро́ дице,')
-    replace('Desiatok10', 'Verse', 'пре греше́ний')
-    replace('Desiatok12', 'Verse', 'со твори́вый')
-    replace('Desiatok13', 'Verse', 'И же прему́дры, Чело веко лю́бче')
-    replace('Desiatok13', 'Psalm', 'И же')
-    replace('Desiatok13details', 'Story', 'И же прему́дры')
-    replace('Molitva', '<p>A</p>', '<p>Воз величе́нная! Ей же</p>')
-    const { decades, common } = await importBook(archive(files))
-    expect(decades[3].hymn).toBe('Богоизбранней')
-    expect(decades[7].hymn).toBe('Отрока, О Ма́ти!')
-    expect(decades[8].hymn).toBe('Агнца Агнице, последова́ше')
-    expect(decades[8].petition).toBe('Богоро́дице, 9')
-    expect(decades[9].hymn).toBe('прегреше́ний')
-    expect(decades[11].hymn).toBe('сотвори́вый')
-    expect(decades[12].hymn).toBe('Иже прему́дры, Человеколю́бче\n\nИ же')
-    expect(decades[12].story).toBe('И же прему́дры\n\nSource')
-    expect(common.closing).toBe('Возвеличе́нная! Ей же\n\nB\n\nC')
+  it('отвергает утрату ударения или конца абзаца, перестановку молитв и изображений', () => {
+    const [one, two] = decades
+    const altered = [
+      { ...one, hymn: one.hymn.replace('\u0301', '') },
+      { ...one, story: one.story.slice(0, -1) },
+      { ...one, petition: two.petition },
+    ]
+    for (const d of altered) expect(fingerprint(d)).not.toBe(reference.decades[0])
+    expect(fingerprint({ ...two, petition: one.petition })).not.toBe(reference.decades[1])
+    expect(picture('02')).not.toBe(reference.icons['01'])
+    expect(picture('01')).not.toBe(reference.icons['02'])
   })
+})
 
-  it('rejects invalid archives and incomplete chapters', async () => {
-    await expect(importBook(new File(['no archive'], 'wrong.epub'))).rejects.toThrow('EPUB')
-    const files = fixture()
-    delete files['OEBPS/Text/Desiatok01details.xhtml']
-    await expect(importBook(archive(files))).rejects.toThrow('EPUB')
-  })
-
-  it.each([
-    ['OEBPS/Text/Desiatok01details.xhtml', '<body><p><img src="https://example.org/"/></p></body>'],
-    ['OEBPS/Text/Desiatok01details.xhtml', '<body><p><script>1</script></p></body>'],
-    ['OEBPS/Text/Desiatok01details.xhtml', `<body><p>${'x'.repeat(17000)}</p></body>`],
-    ['OEBPS/Images/icon01.jpg', '<svg/>'],
-  ])('rejects unsafe input in %s before decoding', async (path, data) => {
-    const decode = vi.fn()
-    vi.stubGlobal('createImageBitmap', decode)
-    const files = fixture()
-    files[path] = strToU8(data)
-    await expect(importBook(archive(files))).rejects.toThrow('EPUB')
-    expect(decode).not.toHaveBeenCalled()
-  })
+it('maps the distinct readings in the fourth and thirteenth decades to the book', async () => {
+  const { details } = await import('./Orders')
+  expect(fields(details('psalm', 12).text)).toBe(reference.psalm)
+  expect(fields('По сем:', details('worthy', 3).text, '')).toBe(reference.five[28])
 })

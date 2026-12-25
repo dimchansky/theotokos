@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -11,6 +14,9 @@ export default defineConfig({
       base,
       scope: base,
       injectRegister: false,
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: {
         id: base,
         start_url: base,
@@ -28,12 +34,22 @@ export default defineConfig({
           purpose: 'any maskable',
         })),
       },
-      workbox: {
-        cacheId: 'theotokos',
+      injectManifest: {
+        // The largest of the fifteen original JPEGs is 7,414,791 bytes.
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        // A revision selects the cache key. Integrity separately verifies the
+        // response, including a 200 that was truncated in transit.
+        manifestTransforms: [
+          async (manifest) => {
+            for (const entry of manifest) {
+              if (!entry.url.endsWith('.jpg')) continue
+              const data = readFileSync(join('public', entry.url))
+              entry.integrity = `sha256-${createHash('sha256').update(data).digest('base64')}`
+            }
+            return { manifest }
+          },
+        ],
         globPatterns: ['**/*.{html,js,css,woff,woff2,webmanifest,svg,png,jpg}'],
-        clientsClaim: true,
-        navigateFallback: `${base}index.html`,
-        navigateFallbackAllowlist: [/^\/theotokos\//],
       },
     }),
   ],

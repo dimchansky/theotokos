@@ -67,10 +67,12 @@ export function Strand({
   vertical,
   bead,
   move,
+  tap,
 }: {
   vertical: boolean
   bead: number
   move: (by: number) => void
+  tap: (by: number, event: PointerEvent) => void
 }) {
   const gesture = useRef<Gesture | null>(null)
   const [pull, setPull] = useState(0)
@@ -79,11 +81,11 @@ export function Strand({
     setPull(0)
   }
   const diff = (e: PointerEvent, g: Gesture) =>
-    vertical ? [g.y - e.clientY, g.x - e.clientX] : [g.x - e.clientX, g.y - e.clientY]
+    vertical ? [e.clientY - g.y, g.x - e.clientX] : [g.x - e.clientX, g.y - e.clientY]
   const path = vertical ? 'M50 -5V105' : 'M-5 29 Q50 85 105 29'
   function place(x: number): CSSProperties {
     return vertical
-      ? { left: '50%', top: `${x}%` }
+      ? { left: '50%', top: `${100 - x}%` }
       : { left: `${x}%`, top: `${57 - 112 * ((x - 50) / 110) ** 2}%` }
   }
   return (
@@ -117,7 +119,11 @@ export function Strand({
         const [d, normal] = diff(e, g)
         cancel()
         if (Math.abs(d) >= 21 && Math.abs(d) > Math.abs(normal)) move(Math.sign(d))
-        else if (Math.max(g.distance, Math.abs(d), Math.abs(normal)) <= 7) move(1)
+        else if (Math.max(g.distance, Math.abs(d), Math.abs(normal)) <= 7) {
+          const box = e.currentTarget.getBoundingClientRect()
+          const left = g.x < Math.floor(box.left + box.width / 2)
+          tap(!vertical && left ? -1 : 1, e)
+        }
       }}
       onPointerCancel={cancel}
       onLostPointerCapture={cancel}

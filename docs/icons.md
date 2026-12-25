@@ -1,31 +1,29 @@
-# Иконы и фрески Богородичного правила
+# Иконы и заставки
 
-Для пятнадцати десятков подобраны тринадцать икон и две фрески. Все репродукции получены из Wikimedia Commons. В первом столбце можно открыть изображение из приложения, во втором — его карточку на Commons, в последнем — проверенную редакцию карточки с условиями использования.
+В приложении используются изображения из предоставленного составителем сборника «Богородичное правило. Пяточисленные молитвы». Для каждой главы взят тот JPEG, на который она ссылается в самом EPUB. Все 17 файлов сохранены побайтно в [public/icons](../public/icons). Заголовки десятков указаны в написании книги.
 
-Семь икон происходят из [праздничного чина Успенского собора Кирилло-Белозерского монастыря](https://www.icon-art.info/group.php?grp_id=40). Имена мастеров неизвестны. Для других работ автор или мастерская указаны, если известны.
+Внутри архива главы находятся в `OEBPS/Text`, изображения — в `OEBPS/Images`.
 
-| Файл | Произведение | Авторство, происхождение и дата | Основание на Commons |
+| Глава | Исходный файл | Файл приложения | Ширина × высота |
 | --- | --- | --- | --- |
-| [01.jpg](../public/icons/01.jpg) | [Рождество Пресвятой Богородицы](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_01_-_Birth_of_Mary.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=858471986) |
-| [02.jpg](../public/icons/02.jpg) | [Введение во храм Пресвятой Богородицы](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_02_-_Presentation.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=1199439744) |
-| [03.jpg](../public/icons/03.jpg) | [Благовещение](https://commons.wikimedia.org/wiki/File:Annunciation_from_Vasilyevskiy_chin_%281408,_Tretyakov_gallery%29.jpg) | Мастерская Андрея Рублёва, 1408 г. Успенский собор во Владимире. Третьяковская галерея, инв. 22951 | [`PD-Art / PD-old-100-expired`](https://commons.wikimedia.org/w/index.php?oldid=1192583624) |
-| [04.jpg](../public/icons/04.jpg) | [Встреча Марии и Елисаветы](https://commons.wikimedia.org/wiki/File:The_Embrace_of_Elizabeth_and_the_Virgin_Mary.jpg) | Фреска церкви Святого Георгия в Курбиново, 1191 г. | [`PD-North Macedonia`](https://commons.wikimedia.org/w/index.php?oldid=1029060099) |
-| [05.jpg](../public/icons/05.jpg) | [Рождество Христово](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_04_-_Nativity.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=1306352524) |
-| [06.jpg](../public/icons/06.jpg) | [Сретение Господне](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_05_-_Candlemas.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=1038375687) |
-| [07.jpg](../public/icons/07.jpg) | [Бегство в Египет](https://commons.wikimedia.org/wiki/File:Icon_01012_Begstvo_v_Egipet._Nachalo_XVII_v.jpg) | Русская икона, начало XVII в. | [`PD-Art`](https://commons.wikimedia.org/w/index.php?oldid=1205193076) |
-| [08.jpg](../public/icons/08.jpg) | [Христос среди учителей](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_06_-_Among_doctors.jpg) | Кирилло-Белозерский монастырь, около 1497 г. В каталоге — [«Преполовение»](https://www.icon-art.info/masterpiece.php?mst_id=5017) | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=681077270) |
-| [09.jpg](../public/icons/09.jpg) | [Чудо в Кане Галилейской](https://commons.wikimedia.org/wiki/File:The_Marriage_at_Cana_-_Decani.jpg) | Фреска монастыря Высокие Дечаны, XIV в. | [`PD-Art / PD-US`](https://commons.wikimedia.org/w/index.php?oldid=1128157223) |
-| [10.jpg](../public/icons/10.jpg) | [Распятие](https://commons.wikimedia.org/wiki/File:Crucifixion_of_Jesus,_Russian_icon_by_Dionisius,_1500.jpg) | Дионисий, 1500 г. Троицкий собор Павло-Обнорского монастыря. Третьяковская галерея | [`PD-Art / PD-old-auto-expired`](https://commons.wikimedia.org/w/index.php?oldid=1108953010) |
-| [11.jpg](../public/icons/11.jpg) | [Воскресение Христово. Сошествие во ад](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_20_-_Harrowing.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=681077926) |
-| [12.jpg](../public/icons/12.jpg) | [Вознесение Господне](https://commons.wikimedia.org/wiki/File:Ascension_%281410-20s,_GTG%29.jpg) | Школа Андрея Рублёва, 1410–1420-е гг. Третьяковская галерея, инв. 12766 | [`PD-old-100-expired`](https://commons.wikimedia.org/w/index.php?oldid=1107916164) |
-| [13.jpg](../public/icons/13.jpg) | [Пятидесятница. Сошествие Святого Духа](https://commons.wikimedia.org/wiki/File:Pentecost_%281420s,_Sergiev_Posad%29.jpg) | Мастерская Даниила Чёрного и Андрея Рублёва, 1420-е гг. Троицкий собор Троице-Сергиевой лавры | [`PD-old-70-1923`](https://commons.wikimedia.org/w/index.php?oldid=1239834596) |
-| [14.jpg](../public/icons/14.jpg) | [Успение Пресвятой Богородицы](https://commons.wikimedia.org/wiki/File:Kirillo-Belozersky_iconostasis_24_-_Dormition.jpg) | Кирилло-Белозерский монастырь, около 1497 г. | [`PD-Art / PD-old-70`](https://commons.wikimedia.org/w/index.php?oldid=1210391259) |
-| [15.jpg](../public/icons/15.jpg) | [Покров Пресвятой Богородицы](https://commons.wikimedia.org/wiki/File:Pokrov_%28icon,_1399%29.jpeg) | Зверин монастырь, Новгород, 1399 г. | [`PD-Art / PD-old-100-expired`](https://commons.wikimedia.org/w/index.php?oldid=1185234474) |
+| 1. Рождество Пресвятой Богородицы | `icon01.jpg` | [01.jpg](../public/icons/01.jpg) | 806 × 1020 |
+| 2. Введение во храм Пресвятой Богородицы | `icon02.jpg` | [02.jpg](../public/icons/02.jpg) | 1666 × 1920 |
+| 3. Благовещение Пресвятой Богородицы | `icon03.jpg` | [03.jpg](../public/icons/03.jpg) | 1905 × 2472 |
+| 4. Встреча Пресвятой Богородицы и праведной Елисаветы | `icon04.jpg` | [04.jpg](../public/icons/04.jpg) | 887 × 1071 |
+| 5. Рождество Христово | `icon05.jpg` | [05.jpg](../public/icons/05.jpg) | 865 × 1000 |
+| 6. Сретение Господне | `icon06.jpg` | [06.jpg](../public/icons/06.jpg) | 1003 × 1283 |
+| 7. Бегство в Египет | `icon07.jpg` | [07.jpg](../public/icons/07.jpg) | 1174 × 1500 |
+| 8. Отрок Иисус в Иерусалимском храме | `icon08.jpg` | [08.jpg](../public/icons/08.jpg) | 755 × 1080 |
+| 9. Чудо в Кане Галилейской | `icon09.jpg` | [09.jpg](../public/icons/09.jpg) | 1913 × 2318 |
+| 10. Страсти Господни на Голгофе | `icon10.jpg` | [10.jpg](../public/icons/10.jpg) | 2000 × 2000 |
+| 11. Воскресение Христово | `icon11.jpg` | [11.jpg](../public/icons/11.jpg) | 1014 × 1346 |
+| 12. Вознесение Христово | `icon12.jpg` | [12.jpg](../public/icons/12.jpg) | 2598 × 3626 |
+| 13. Сошествие Святаго Духа | `icon13.jpg` | [13.jpg](../public/icons/13.jpg) | 783 × 979 |
+| 14. Успение Пресвятой Богородицы | `icon14.jpg` | [14.jpg](../public/icons/14.jpg) | 1500 × 2000 |
+| 15. Покров Божией Матери | `icon15.jpg` | [15.jpg](../public/icons/15.jpg) | 2205 × 2991 |
+| Богородичное правило | `i_002.jpg` | [introduction.jpg](../public/icons/introduction.jpg) | 519 × 212 |
+| Пяточисленные молитвы | `i_004.jpg` | [five.jpg](../public/icons/five.jpg) | 522 × 208 |
 
-## Условия использования
+В Пяточисленных молитвах заставка с Богородицей и Младенцем открывает главу. В самой книге у молитвы «На Твой Пресвятый образ взирая…» отдельного изображения нет. В приложении на этом шаге повторяется заставка той же главы.
 
-Wikimedia Commons отмечает каждое из этих изображений как **Public domain** (общественное достояние). Срок охраны самих произведений XII–XVII веков истёк. В таблице приведены обозначения из исходной разметки карточек. Метка [PD-Art](https://commons.wikimedia.org/wiki/Commons:When_to_use_the_PD-Art_tag) обозначает точное воспроизведение плоского произведения. У № 7 в карточке нет отдельного уточнения к этой метке, у № 9 приведено основание для США. Оригиналы этих двух произведений датируются началом XVII и XIV веком соответственно.
-
-Для воспроизведения произведений из общественного достояния в ЕС см. [статью 14 Директивы (ЕС) 2019/790](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32019L0790). Wikimedia Commons отдельно поясняет [различия в условиях повторного использования по странам](https://commons.wikimedia.org/wiki/Commons:Reuse_of_PD-Art_photographs).
-
-В приложении сохранены локальные JPEG. Для крупных репродукций использованы миниатюры Commons шириной 960 пикселей и сжатие JPEG. Изображения № 4, 7 и 13 сохранены в доступном исходном разрешении без перекодирования. Кадрирование и дорисовка не применялись. Иллюстрации из EPUB в этот комплект не входят.
+Соответствие исходным файлам проверяют [сверка с книгой и тесты](prayers.md#сверка-для-разработчиков). Изображения входят в состав материалов книги. Лицензия MIT проекта относится к программному коду. Условия распространения каждой репродукции по отдельности не подтверждены.
