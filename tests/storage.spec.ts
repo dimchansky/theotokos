@@ -167,3 +167,42 @@ test('Двойное нажатие на кнопки счёта меняет п
   await button(page, 'Назад').dblclick()
   await expect(page.locator('.counter')).toHaveText('Молитва 1 из 10')
 })
+
+test('Пяточисленные молитвы сохраняют закладку при отмене нового начала после перехода к концу', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await button(page, 'Пяточисленные молитвы').click()
+  for (let n = 0; n < 5; n++) await page.keyboard.press('ArrowRight')
+  await expect(page.locator('h1')).toHaveText('Трисвятое')
+  await button(page, /^Содержание/).click()
+  await page.locator('dialog summary').last().click()
+  await button(page, '30. Благодарение').click()
+  await button(page, 'Читать отсюда').click()
+  await button(page, /^Далее/).click()
+  page.once('dialog', (d) => d.dismiss())
+  await button(page, 'Начать заново').click()
+  await page.reload()
+  await button(page, 'Вернуться к закладке').click()
+  await expect(page.locator('h1')).toHaveText('Трисвятое')
+})
+test('Если запись недоступна, можно молиться и переключать правила в этом окне', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    }
+  })
+  await page.goto('./')
+  await button(page, /^Сначала «Отче наш»/).click()
+  await button(page, 'Начать правило').click()
+  await button(page, /^Далее/).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await button(page, 'Меню').click()
+  await button(page, /^Пяточисленные молитвы/).click()
+  await expect(page.locator('h1')).toHaveText('Слава Тебе, Христу Богу моему')
+  await button(page, 'Меню').click()
+  await button(page, /^Богородичное правило/).click()
+  await expect(page.locator('.rubric')).toHaveText('Милосердия двери')
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(await stored(page)).toBeNull()
+})

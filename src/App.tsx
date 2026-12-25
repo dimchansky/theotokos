@@ -34,7 +34,7 @@ import { BookChoice, details, OrderPreview } from './Orders'
 import { Cross, Prayer } from './Prayer'
 import { Reader } from './Reader'
 import { Help, Settings } from './Settings'
-import { observe, restore, save, type Update } from './storage'
+import { observe, restore, type State, save } from './storage'
 import { Transfer } from './Transfer'
 import { useOffline } from './useOffline'
 
@@ -66,12 +66,13 @@ export default function App() {
   function back() {
     navigate(stack.slice(0, -1))
   }
-  const change: Update = (patch) => {
+  function change(patch: Partial<State>, mode: 'reading' | 'persist' = 'persist') {
     const current = { ...s, ...patch }
     const ok = save(current)
     warn(ok ? '' : screen === 'edit' ? t.errPlan : t.errState)
     // Never dismiss the draft or replace saved settings on a failed write.
-    if (ok || !screen || (screen === 'preview' && patch.chosen && !s.chosen)) setState(current)
+    // Reading can continue in memory even if this device denies storage.
+    if (ok || mode === 'reading') setState(current)
     return ok
   }
   useEffect(
@@ -149,11 +150,7 @@ export default function App() {
     : details(target.item, target.decade)
   function go(next: number, bookmark = mark) {
     const keep = next === bookmark ? undefined : bookmark
-    if (
-      !change(isFive ? { fiveIndex: next, fiveBookmark: keep } : { index: next, bookmark: keep }) &&
-      screen
-    )
-      return
+    change(isFive ? { fiveIndex: next, fiveBookmark: keep } : { index: next, bookmark: keep }, 'reading')
     close()
     if (!bead || !steps[next]?.bead || steps[next].decade !== decade) scroll()
   }
@@ -172,11 +169,7 @@ export default function App() {
       !window.confirm(t.confirmPlan)
     )
       return
-    if (
-      !change({ isFive: false, active: plan, chosen: true, index: 0, bookmark: undefined }) &&
-      s.chosen
-    )
-      return
+    change({ isFive: false, active: plan, chosen: true, index: 0, bookmark: undefined }, 'reading')
     close()
     scroll()
   }
@@ -184,15 +177,14 @@ export default function App() {
     if (!isFive) {
       if (hasChange && updated) preview(updated)
       else start(s.active)
-    } else if (done || window.confirm(t.confirmReset)) {
-      if (change({ fiveIndex: 0, fiveBookmark: undefined })) {
-        close()
-        scroll()
-      }
+    } else if ((done && s.fiveBookmark === undefined) || window.confirm(t.confirmReset)) {
+      change({ fiveIndex: 0, fiveBookmark: undefined }, 'reading')
+      close()
+      scroll()
     }
   }
   function toggleIcon() {
-    change({ icon: !large })
+    change({ icon: !large }, 'reading')
     scroll()
   }
   useEffect(() => {
@@ -207,7 +199,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', key)
   })
   function switchRule() {
-    if (!change({ isFive: !isFive })) return
+    change({ isFive: !isFive }, 'reading')
     close()
     scroll()
   }
