@@ -1,0 +1,122 @@
+.home {
+  margin: auto;
+  width: min(94%, 490px);
+  text-align: center;
+  padding: 18px 0 32px;
+  align-items: stretch;
+  justify-content: center;
+}
+.home h1 {
+  font: normal clamp(1.7rem, 5vw, 2.4rem) / 1.13 var(--serif);
+  color: var(--ink);
+  text-wrap: balance;
+}
+.home .link {
+  margin: 0 auto;
+  padding: 8px;
+}
+.home img,
+.preface img {
+  display: block;
+  width: min(78%, 265px);
+  max-height: min(20vh, 110px);
+  object-fit: contain;
+  margin: 0 auto 15px;
+}
+.home .book-choice {
+  margin: 1rem 0 1.4rem;
+  text-align: left;
+}
+.book-choice h3 {
+  font-weight: 400;
+  font-family: var(--serif);
+  font-size: 1.26rem;
+  margin: 10px 0 6px;
+}
+.book-choice .option {
+  color: var(--accent);
+  font-weight: 600;
+  min-height: 75px;
+}
+.book-choice .option small {
+  font-weight: 400;
+  line-height: 1.35;
+}
+.home .option {
+  min-height: 54px;
+}
+.home .order-label {
+  font-size: 0.92rem;
+  color: var(--dim);
+  margin-top: 5px;
+}
+.preface .verse,
+.sample .verse,
+.sheet .inspect .verse {
+  text-align: left;
+  font-size: calc(1.14rem * var(--zoom));
+  margin: 1rem 0;
+}
+.sample,
+.order details details {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.sheet .order h3 {
+  display: block;
+}
+.sheet .order li {
+  padding: 0.12em 0;
+}
+.sheet .order p {
+  line-height: 1.4;
+}
+.sheet .order a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.sheet [role="alert"],
+.app > [role="alert"] {
+  color: var(--accent);
+  padding: 10px;
+  font-weight: bold;
+}
+.sheet .discard {
+  font-size: 0.98rem;
+}
+.sheet .book-choice h3 {
+  font-size: 1.14rem;
+}
+.sheet .sheethead h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.sheet .inspect .full {
+  max-height: 30vh;
+}
+.sheet .book-choice .option small {
+  font-size: 0.96rem;
+}
+header .heading {
+  font-family: var(--serif);
+  color: var(--dim);
+  text-align: center;
+}
+.sheet .save-error {
+  position: sticky;
+  bottom: 0;
+  background: var(--page);
+  z-index: 3;
+}
+.sheet .group .slot span:first-child {
+  min-width: 0;
+}
+.sheet .group .slot .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 380px) {
+  .sheet .slot .row span:first-child {
+    flex-basis: 100%;
+  }
+}

@@ -11,18 +11,17 @@ import {
   X,
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { LocalBook } from './book'
+import './panels.css'
 import {
-  common,
   decadeName,
   decades,
   five,
+  fiveIntroduction,
   fiveName,
-  label,
-  names,
+  introduction,
+  isBook,
   parts,
   presets,
-  psalm,
   ruleName,
   screens,
   sectionName,
@@ -30,57 +29,32 @@ import {
   reader as t,
 } from './content'
 import { Editor } from './Editor'
-import { advance, type Plan, type Step, sequence } from './engine'
-import { Cross, Divider, Prayer, Strand } from './Prayer'
+import { advance, type Plan, sequence } from './engine'
+import { BookChoice, details, OrderPreview } from './Orders'
+import { Cross, Prayer } from './Prayer'
+import { Reader } from './Reader'
 import { Help, Settings } from './Settings'
-import { books, observe, restore, save, type Update } from './storage'
+import { observe, restore, save, type Update } from './storage'
+import { Transfer } from './Transfer'
 import { useOffline } from './useOffline'
 
 type Screen = keyof typeof screens
-const traditional = { common, decades }
+const image = (i: number) => `${import.meta.env.BASE_URL}icons/${String(i + 1).padStart(2, '0')}.jpg`
 function newPlanId() {
   // Local identifiers also work on WebViews predating crypto.randomUUID.
   return Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 }
-function details(step: Step, book: typeof traditional) {
-  const d = book.decades[step.decade]
-  const item = step.item
-  if (typeof item === 'object') return item
-  return {
-    title: item === 'hymn' ? d.hymnTitle : item === 'petition' ? t.petition : names[item],
-    text:
-      item === 'psalm' ? psalm : item === 'hymn' || item === 'petition' ? d[item] : book.common[item],
-  }
-}
-function useImages(local?: LocalBook) {
-  const [images, setImages] = useState<string[]>([])
-  useEffect(() => {
-    if (!local) {
-      setImages([])
-      return
-    }
-    const urls = local.images.map((image) => URL.createObjectURL(image))
-    setImages(urls)
-    return () => {
-      for (const url of urls) URL.revokeObjectURL(url)
-    }
-  }, [local])
-  return (i: number) =>
-    images[i] ?? `${import.meta.env.BASE_URL}icons/${String(i + 1).padStart(2, '0')}.jpg`
-}
-
 export default function App() {
   const [s, setState] = useState(restore)
   const [warning, warn] = useState('')
-  const [local, setLocal] = useState<LocalBook>()
+  const [inspect, setInspect] = useState(0)
   const [stack, navigate] = useState<Screen[]>([])
   const [candidate, select] = useState<Plan>(s.active)
+  const [draft, setDraft] = useState<Plan>(s.active)
   const [scene, setScene] = useState(0)
-  const [reveal, show] = useState(false)
+
   const dialog = useRef<HTMLDialogElement>(null)
   const status = useOffline()
-  const image = useImages(local)
-  const book = local ?? traditional
   const steps = useMemo(() => sequence(s.active), [s.active])
   const screen = stack[stack.length - 1]
   function open(panel: Screen) {
@@ -94,16 +68,23 @@ export default function App() {
   }
   const change: Update = (patch) => {
     const current = { ...s, ...patch }
-    setState(current)
-    if (!save(current)) warn(t.errState)
+    const ok = save(current)
+    warn(ok ? '' : screen === 'edit' ? t.errPlan : t.errState)
+    // Never dismiss the draft or replace saved settings on a failed write.
+    if (ok || !screen || (screen === 'preview' && patch.chosen && !s.chosen)) setState(current)
+    return ok
   }
-  useEffect(() => observe(setState), [])
-  useEffect(() => {
-    books
-      .get()
-      .then(setLocal)
-      .catch(() => warn(t.errBook))
-  }, [])
+  useEffect(
+    () =>
+      observe((current) => {
+        // A numeric position from another rule or sequence cannot be used here.
+        // Keep an editor draft open, but drop stale inspection targets atomically.
+        navigate((panels) => (panels.includes('inspect') ? [] : panels))
+        setInspect(0)
+        setState(current)
+      }),
+    [],
+  )
   useLayoutEffect(() => {
     const node = dialog.current
     if (!node) return
@@ -131,16 +112,17 @@ export default function App() {
     }
   }, [s.theme])
   const isFive = s.isFive
+  const home = !isFive && !s.chosen
   const list = isFive ? five : steps
   const index = isFive ? s.fiveIndex : s.index
   const done = index >= list.length
   const step = steps[Math.min(s.index, steps.length - 1)]
   const part = five[Math.min(s.fiveIndex, five.length - 1)]
   const decade = step.decade
-  const d = book.decades[decade]
-  const prayer = isFive ? part : details(step, book)
+  const d = decades[decade]
+  const prayer = isFive ? part : details(step.item, decade)
   const bead = !isFive && !done ? step.bead : undefined
-  const large = bead && s.icon
+  const large = !home && !isFive && !done && s.icon
   const rail = Boolean(bead && !large && s.vertical)
   const hidden = !isFive && typeof step.item === 'string' && s.hidden.includes(step.item)
   const heading = isFive ? fiveName : ruleName
@@ -154,37 +136,68 @@ export default function App() {
           ? t.end
           : decadeName(decade)
   const counter = bead ? t.counter(bead) : prayer.title
-  const reading = book.decades[scene]
+  const reading = decades[scene]
   const scroll = () => {
-    show(false)
     window.scrollTo(0, 0)
   }
-  function go(next: number) {
-    change(isFive ? { fiveIndex: next } : { index: next })
+  const mark = isFive ? s.fiveBookmark : s.bookmark
+  const updated = presets.find((p) => p.id === s.active.id)
+  const hasChange = updated && JSON.stringify(updated) !== JSON.stringify(s.active)
+  const target = steps[Math.min(inspect, steps.length - 1)]
+  const inspected = isFive
+    ? five[Math.min(inspect, five.length - 1)]
+    : details(target.item, target.decade)
+  function go(next: number, bookmark = mark) {
+    const keep = next === bookmark ? undefined : bookmark
+    if (
+      !change(isFive ? { fiveIndex: next, fiveBookmark: keep } : { index: next, bookmark: keep }) &&
+      screen
+    )
+      return
     close()
     if (!bead || !steps[next]?.bead || steps[next].decade !== decade) scroll()
+  }
+  function peek(i: number) {
+    if (i === index) return close()
+    setInspect(i)
+    open('inspect')
   }
   function move(by: number) {
     go(advance(index, by, list.length))
   }
   function start(plan: Plan) {
-    if (s.index > 0 && s.index < steps.length && !window.confirm(t.confirmPlan)) return
-    change({ isFive: false, active: plan, index: 0 })
+    if (
+      s.chosen &&
+      ((s.index > 0 && s.index < steps.length) || s.bookmark !== undefined) &&
+      !window.confirm(t.confirmPlan)
+    )
+      return
+    if (
+      !change({ isFive: false, active: plan, chosen: true, index: 0, bookmark: undefined }) &&
+      s.chosen
+    )
+      return
     close()
     scroll()
   }
-  function toggleIcon() {
-    if (bead) {
-      change({ icon: !large })
-      scroll()
-    } else {
-      setScene(decade)
-      open('image')
+  function restart() {
+    if (!isFive) {
+      if (hasChange && updated) preview(updated)
+      else start(s.active)
+    } else if (done || window.confirm(t.confirmReset)) {
+      if (change({ fiveIndex: 0, fiveBookmark: undefined })) {
+        close()
+        scroll()
+      }
     }
+  }
+  function toggleIcon() {
+    change({ icon: !large })
+    scroll()
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (screen || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+      if (screen || home || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault()
         move(e.key === 'ArrowRight' ? 1 : -1)
@@ -194,7 +207,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', key)
   })
   function switchRule() {
-    change({ isFive: !isFive })
+    if (!change({ isFive: !isFive })) return
     close()
     scroll()
   }
@@ -203,7 +216,7 @@ export default function App() {
     open('preview')
   }
   function edit(plan: Plan) {
-    select(plan)
+    setDraft(plan)
     open('edit')
   }
   const progress = isFive ? t.progress(Math.min(index + 1, list.length), list.length) : location
@@ -213,33 +226,48 @@ export default function App() {
       : isFive
         ? five[index + 1]?.title
         : steps[index + 1]
-          ? details(steps[index + 1], book).title
+          ? details(steps[index + 1].item, steps[index + 1].decade).title
           : ''
+  const about = (
+    <button className="option" type="button" onClick={() => open(isFive ? 'aboutFive' : 'about')}>
+      <span>{isFive ? screens.aboutFive : screens.about}</span>
+      <ChevronRight />
+    </button>
+  )
+  const returnButton =
+    mark !== undefined ? (
+      <button type="button" className="link" onClick={() => go(mark)}>
+        {t.returnPlace}
+      </button>
+    ) : null
   const menu = (
     <>
       <h3>{heading}</h3>
-      <button type="button" className="primary" onClick={close}>
-        {done ? t.toFinish : `${index ? t.resume : t.read} · ${progress}`}
-      </button>
-      <button type="button" className="option" onClick={() => open('contents')}>
-        {isFive ? screens.preview : t.contents}
-        <ChevronRight />
-      </button>
-      <button type="button" className="option" onClick={() => open('plans')}>
-        <span>
-          {screens.plans}
-          {!isFive && <small>{s.active.name}</small>}
-        </span>
-        <ChevronRight />
-      </button>
-      {index > 0 && (
-        <button
-          type="button"
-          className="option"
-          onClick={() => {
-            if (done || window.confirm(t.confirmReset)) go(0)
-          }}
-        >
+      {about}
+      {!home && (
+        <>
+          <button type="button" className="primary" onClick={close}>
+            {done ? t.toFinish : `${index ? t.resume : t.read} · ${progress}`}
+          </button>
+          <button type="button" className="option" onClick={() => open('contents')}>
+            {isFive ? screens.preview : t.contents}
+            <ChevronRight />
+          </button>
+          {returnButton}
+        </>
+      )}
+      {!isFive && (
+        <button type="button" className="option" onClick={() => open('plans')}>
+          <span>
+            {screens.plans}
+            {s.chosen && <small>{s.active.name}</small>}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
+      {hasChange && !isFive && <p>{t.oldOrder}</p>}
+      {!home && (index > 0 || (!isFive && hasChange)) && (
+        <button type="button" className="option" onClick={restart}>
           {t.reset}
           <ChevronRight />
         </button>
@@ -251,7 +279,9 @@ export default function App() {
           {isFive ? ruleName : fiveName}
           <small>
             {isFive
-              ? s.active.name
+              ? s.chosen
+                ? s.active.name
+                : t.firstChoice
               : s.fiveIndex === five.length
                 ? t.finished
                 : s.fiveIndex
@@ -270,6 +300,10 @@ export default function App() {
         {screens.help}
         <ChevronRight />
       </button>
+      <button type="button" className="option" onClick={() => open('transfer')}>
+        {screens.transfer}
+        <ChevronRight />
+      </button>
       <p className="status" role="status">
         {status}
       </p>
@@ -278,39 +312,15 @@ export default function App() {
   const previewSource = sources[candidate.id]
   const planView = (
     <>
-      <h3>{candidate.name}</h3>
-      {previewSource && (
-        <a href={previewSource[1]} target="_blank" rel="noreferrer">
-          {previewSource[0]}
-        </a>
-      )}
-      {candidate.before.length > 0 && (
-        <>
-          <h3>{t.before}</h3>
-          <p>{candidate.before.map(label).join(' → ')}</p>
-        </>
-      )}
-      <h3>{t.each}</h3>
-      <ol>
-        {candidate.each.map((item, i) => (
-          <li key={String(i) + label(item)}>{label(item)}</li>
-        ))}
-      </ol>
-      {Object.entries(candidate.exceptions).map(([num, items]) => (
-        <p key={num}>
-          {decadeName(Number(num))} · {items.map(label).join(' → ')}
-        </p>
-      ))}
-      {candidate.after.length > 0 && (
-        <>
-          <h3>{t.end}</h3>
-          <p>{candidate.after.map(label).join(' → ')}</p>
-        </>
-      )}
-      <p>{local ? t.personalEdition : t.edition}</p>
+      <OrderPreview plan={candidate} />
       <button type="button" className="primary" onClick={() => start(candidate)}>
         {t.begin}
       </button>
+      {hasChange && candidate.id === s.active.id && (
+        <button type="button" className="option" onClick={() => start(s.active)}>
+          {t.keepOrder}
+        </button>
+      )}
       <button
         type="button"
         className="option"
@@ -330,8 +340,7 @@ export default function App() {
             className="option"
             onClick={() => {
               if (window.confirm(t.confirmDelete)) {
-                change({ plans: s.plans.filter((p) => p.id !== candidate.id) })
-                back()
+                if (change({ plans: s.plans.filter((p) => p.id !== candidate.id) })) back()
               }
             }}
           >
@@ -347,15 +356,19 @@ export default function App() {
         <button type="button" aria-label={t.menu} onClick={() => open('menu')}>
           <List size={25} />
         </button>
-        <button
-          type="button"
-          className="place"
-          aria-label={`${screens.contents} · ${location}`}
-          onClick={() => open('contents')}
-        >
-          {location}
-          <ChevronDown size={15} />
-        </button>
+        {home ? (
+          <span className="heading">{t.fromBook}</span>
+        ) : (
+          <button
+            type="button"
+            className="place"
+            aria-label={`${screens.contents} · ${location}`}
+            onClick={() => open('contents')}
+          >
+            {location}
+            <ChevronDown size={15} />
+          </button>
+        )}
         {large ? (
           <button type="button" aria-label={t.returnText} onClick={toggleIcon}>
             <Minimize2 />
@@ -371,16 +384,38 @@ export default function App() {
           </button>
         )}
       </header>
-      {warning && <p role="alert">{warning}</p>}
+      {warning && !screen && <p role="alert">{warning}</p>}
       <div className="speech" role="status" aria-atomic="true">
-        {location} · {done ? t.readDone : counter}
+        {!home && (
+          <>
+            {location} · {done ? t.lastPage : counter}
+          </>
+        )}
       </div>
-      {done ? (
+      {home ? (
+        <main className="home">
+          <img alt="" src={`${import.meta.env.BASE_URL}icons/introduction.jpg`} />
+          <h1>{ruleName}</h1>
+          <button type="button" className="link" onClick={() => open('about')}>
+            {screens.about}
+          </button>
+          <BookChoice preview={preview} />
+          <button type="button" className="option" onClick={() => open('plans')}>
+            {t.otherPlans}
+            <ChevronRight />
+          </button>
+          <button type="button" className="option" onClick={switchRule}>
+            {fiveName}
+            <ChevronRight />
+          </button>
+        </main>
+      ) : done ? (
         <main className="finish">
           <CircleCheck size={44} />
-          <h1>{isFive ? t.fiveDone : t.done}</h1>
+          <h1>{mark !== undefined ? t.lastPage : isFive ? t.fiveDone : t.done}</h1>
           <p>{isFive ? fiveName : s.active.name}</p>
-          <button type="button" className="primary" onClick={() => go(0)}>
+          {returnButton}
+          <button type="button" className="primary" onClick={restart}>
             {t.reset}
           </button>
           <button type="button" className="link" onClick={() => move(-1)}>
@@ -388,101 +423,26 @@ export default function App() {
           </button>
         </main>
       ) : (
-        <main className={(large ? 'large ' : rail ? 'rail ' : '') + (isFive ? 'five' : 'normal')}>
-          {!isFive && (
-            <section className="scene">
-              <button
-                className="icon"
-                type="button"
-                aria-label={large ? t.showText : bead ? t.iconMode : t.enlarge}
-                onClick={toggleIcon}
-              >
-                <img src={image(decade)} alt={d.title} />
-              </button>
-              <div>
-                <h1>{d.title}</h1>
-                {!large && (
-                  <button
-                    type="button"
-                    className="memory"
-                    onClick={() => {
-                      setScene(decade)
-                      open('story')
-                    }}
-                  >
-                    {local ? decades[decade].intention : d.intention}
-                    <ChevronDown size={16} />
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-          <div className="reading">
-            {!large && (
-              <section className="words">
-                {isFive && (
-                  <>
-                    <div className="eyebrow">{fiveName}</div>
-                    <h1>{part.title}</h1>
-                  </>
-                )}
-                <Divider />
-                {hidden ? (
-                  <button
-                    type="button"
-                    className="link"
-                    aria-expanded={reveal}
-                    onClick={() => show(!reveal)}
-                  >
-                    {prayer.title} <ChevronDown size={16} />
-                  </button>
-                ) : (
-                  !bead && !isFive && <h2 className="rubric">{prayer.title}</h2>
-                )}
-                {(!hidden || reveal) && <Prayer text={prayer.text} />}
-                {isFive && part.note && <p className="note">{part.note}</p>}
-              </section>
-            )}
-            <div className="controls">
-              {bead && <Strand vertical={rail} bead={bead} move={move} />}
-              <footer>
-                <button
-                  type="button"
-                  className="arrow"
-                  aria-label={t.back}
-                  disabled={index === 0}
-                  onClick={() => move(-1)}
-                >
-                  <ChevronLeft />
-                </button>
-                {bead ? (
-                  <>
-                    <span className="counter">
-                      {t.prayer} <b>{bead}</b> {t.ofTen}
-                    </span>
-                    <button type="button" className="arrow" aria-label={t.next} onClick={() => move(1)}>
-                      <ChevronRight />
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="primary"
-                    aria-label={`${t.next} · ${next}`}
-                    onClick={() => move(1)}
-                  >
-                    {index + 1 === list.length
-                      ? t.finish
-                      : isFive
-                        ? `${progress} · ${t.next}`
-                        : `${t.next} · ${next}`}
-                    <ChevronRight size={18} />
-                  </button>
-                )}
-              </footer>
-            </div>
-          </div>
-        </main>
+        <Reader
+          isFive={isFive}
+          index={index}
+          bead={bead}
+          large={large}
+          rail={rail}
+          hidden={hidden}
+          d={d}
+          image={image(decade)}
+          prayer={prayer}
+          progress={progress}
+          next={next}
+          last={index + 1 === list.length}
+          toggleIcon={toggleIcon}
+          story={() => {
+            setScene(decade)
+            open('story')
+          }}
+          move={move}
+        />
       )}
       <dialog
         ref={dialog}
@@ -509,20 +469,31 @@ export default function App() {
             </button>
           </div>
           {screen === 'menu' && menu}
-          {screen === 'settings' && (
-            <Settings
-              state={s}
-              change={change}
-              book={local}
-              apply={setLocal}
-              help={() => open('help')}
-            />
+          {screen === 'settings' && <Settings state={s} change={change} help={() => open('help')} />}
+          {screen === 'help' && <Help status={status} about={() => open('about')} />}
+          {screen === 'transfer' && <Transfer state={s} change={change} />}
+          {(screen === 'about' || screen === 'aboutFive') && (
+            <article className="preface">
+              <img
+                src={`${import.meta.env.BASE_URL}icons/${screen === 'about' ? 'introduction' : 'five'}.jpg`}
+                alt=""
+              />
+              <p>{t.aboutSource}</p>
+              {(screen === 'about' ? introduction : fiveIntroduction).map((p) => (
+                <Prayer key={p} text={p} />
+              ))}
+              <button type="button" className="primary" onClick={back}>
+                {t.back}
+              </button>
+            </article>
           )}
-          {screen === 'help' && <Help status={status} />}
           {screen === 'plans' && (
             <>
               <p>{t.choose}</p>
-              {[...presets, ...s.plans].map((p) => (
+              {about}
+              <BookChoice preview={preview} />
+              <h3>{t.otherPlans}</h3>
+              {[...presets.filter((p) => !isBook(p)), ...s.plans].map((p) => (
                 <button type="button" className="option" key={p.id} onClick={() => preview(p)}>
                   <span>
                     {p.name}
@@ -531,21 +502,23 @@ export default function App() {
                   <ChevronRight />
                 </button>
               ))}
-              <button
-                type="button"
-                className="link"
-                onClick={() => edit({ ...s.active, id: newPlanId(), name: t.personalName })}
-              >
-                {t.create}
-              </button>
+              {s.chosen && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => edit({ ...s.active, id: newPlanId(), name: t.personalName })}
+                >
+                  {t.create}
+                </button>
+              )}
             </>
           )}
           {screen === 'preview' && planView}
           {screen === 'edit' && (
             <Editor
-              base={candidate}
+              base={draft}
               onSave={(plan) => {
-                change({ plans: [...s.plans.filter((p) => p.id !== plan.id), plan] })
+                if (!change({ plans: [...s.plans.filter((p) => p.id !== plan.id), plan] })) return
                 select(plan)
                 navigate(['menu', 'plans', 'preview'])
               }}
@@ -564,7 +537,7 @@ export default function App() {
                           className="option"
                           key={entry.title}
                           aria-current={index === j ? 'step' : undefined}
-                          onClick={() => go(j)}
+                          onClick={() => peek(j)}
                         >
                           {j + 1}. {entry.title}
                           <ChevronRight />
@@ -586,14 +559,14 @@ export default function App() {
                         type="button"
                         className="option"
                         key={entry.position}
-                        onClick={() => go(j)}
+                        onClick={() => peek(j)}
                       >
-                        {details(entry, book).title}
+                        {details(entry.item, entry.decade).title}
                         <ChevronRight />
                       </button>
                     ),
                 )}
-                {book.decades.map((entry, i) => (
+                {decades.map((entry, i) => (
                   <details key={entry.title} open={i === decade}>
                     <summary>
                       <img className="thumbnail" src={image(i)} alt="" />
@@ -625,9 +598,11 @@ export default function App() {
                                 ? 'step'
                                 : undefined
                             }
-                            onClick={() => (item.bead && index >= j && index < j + 10 ? close() : go(j))}
+                            onClick={() =>
+                              item.bead && index >= j && index < j + 10 ? close() : peek(j)
+                            }
                           >
-                            {details(item, book).title}
+                            {details(item.item, item.decade).title}
                             {item.bead ? ' × 10' : ''}
                             <ChevronRight />
                           </button>
@@ -642,26 +617,54 @@ export default function App() {
                         type="button"
                         className="option"
                         key={entry.position}
-                        onClick={() => go(j)}
+                        onClick={() => peek(j)}
                       >
-                        {details(entry, book).title}
+                        {details(entry.item, entry.decade).title}
                         <ChevronRight />
                       </button>
                     ),
                 )}
               </>
             ))}
-          {(screen === 'story' || screen === 'image') && (
+          {screen === 'inspect' && (
+            <div className="inspect">
+              <p>{t.previewOnly}</p>
+              {isFive ? (
+                <p>{sectionName(five[Math.min(inspect, five.length - 1)].part)}</p>
+              ) : (
+                <>
+                  <p>
+                    {target.section === 'each'
+                      ? decadeName(target.decade)
+                      : target.section === 'before'
+                        ? t.start
+                        : t.end}
+                  </p>
+                  <img className="full" src={image(target.decade)} alt={decades[target.decade].title} />
+                  <p>{decades[target.decade].title}</p>
+                </>
+              )}
+              <h3>{inspected.title}</h3>
+              {'beforeNote' in inspected && inspected.beforeNote && <p>{inspected.beforeNote}</p>}
+              <Prayer text={inspected.text} />
+              {'note' in inspected && inspected.note && <p>{inspected.note}</p>}
+              <button type="button" className="primary" onClick={() => go(inspect, mark ?? index)}>
+                {t.goHere}
+              </button>
+            </div>
+          )}
+          {screen === 'story' && (
             <>
               <img className="full" src={image(scene)} alt={reading.title} />
               <h3>{reading.title}</h3>
-              {screen === 'story' && (
-                <>
-                  <p className="intention">{reading.intention}</p>
-                  <p className="story">{reading.story}</p>
-                </>
-              )}
+              <p className="intention">{reading.intention}</p>
+              {reading.story && <p className="story">{reading.story}</p>}
             </>
+          )}
+          {warning && (
+            <p role="alert" className="save-error">
+              {warning}
+            </p>
           )}
         </div>
       </dialog>

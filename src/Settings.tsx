@@ -1,45 +1,9 @@
-import { BookOpen, Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { useState } from 'react'
-import { importBook, type LocalBook } from './book'
+import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
 import { names, preferences as t } from './content'
 import { Prayer } from './Prayer'
-import { books, type State, type Update } from './storage'
+import type { State, Update } from './storage'
 
-export function Settings({
-  state,
-  change,
-  book,
-  apply,
-  help,
-}: {
-  state: State
-  change: Update
-  book?: LocalBook
-  apply: (b?: LocalBook) => void
-  help: () => void
-}) {
-  const [message, tell] = useState('')
-  const [busy, work] = useState(false)
-  async function read(file?: File) {
-    work(true)
-    tell('')
-    try {
-      if (file) {
-        const data = await importBook(file)
-        await books.put(data)
-        apply(data)
-        tell(t.bookImported)
-      } else {
-        await books.delete()
-        apply()
-        tell(t.bookRemoved)
-      }
-    } catch (err) {
-      tell(err instanceof Error && err.name === 'Error' ? err.message : t.bookSaveError)
-    } finally {
-      work(false)
-    }
-  }
+export function Settings({ state, change, help }: { state: State; change: Update; help: () => void }) {
   return (
     <>
       <div className="row sizes">
@@ -120,37 +84,6 @@ export function Settings({
           />
         </label>
       ))}
-      <h3>
-        <BookOpen /> {t.myBook}
-      </h3>
-      <p>{t.bookHint}</p>
-      {book ? (
-        <button
-          type="button"
-          className="option"
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm(t.confirmBookRemoval)) read()
-          }}
-        >
-          {t.disconnectBook}
-        </button>
-      ) : (
-        <label className="file">
-          {t.chooseBook}
-          <input
-            type="file"
-            accept=".epub,application/epub+zip"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) read(f)
-              e.target.value = ''
-            }}
-          />
-        </label>
-      )}
-      <p role="status">{busy ? t.checkingBook : message}</p>
       <button className="option" type="button" onClick={help}>
         {t.installAndHelp}
         <ChevronRight />
@@ -158,9 +91,13 @@ export function Settings({
     </>
   )
 }
-export function Help({ status }: { status: string }) {
+export function Help({ status, about }: { status: string; about: () => void }) {
   return (
     <>
+      <button type="button" className="option" onClick={about}>
+        {t.aboutRule}
+        <ChevronRight />
+      </button>
       <h3>{t.howToRead}</h3>
       <p>{t.gesturesHelp}</p>
       <p>{t.beadsHelp}</p>

@@ -6,6 +6,11 @@ const button = (page: Page, name: string | RegExp) =>
 async function counter(page: Page, n: number) {
   await expect(page.locator('.counter')).toHaveText(`Молитва ${n} из 10`)
 }
+async function begin(page: Page) {
+  await button(page, /^Сначала песнопение и прошение/).click()
+  await button(page, 'Начать правило').click()
+  await button(page, /^Далее/).click()
+}
 async function ready(page: Page) {
   await page.goto('./')
   await button(page, 'Меню').click()
@@ -20,8 +25,9 @@ async function checkImage(page: Page) {
 
 test('Перезапуск без сети на тропаре и доступ ко всем 15 иконам', async ({ page, context, baseURL }) => {
   await ready(page)
+  await begin(page)
   await button(page, /^Далее/).click()
-  for (let n = 1; n < 4; n++) await page.locator('.strand').click()
+  for (let n = 1; n < 4; n++) await page.locator('.strand').press('Enter')
   await counter(page, 4)
   await page.locator('.place').click()
   await page.locator('dialog [aria-current=step]').click()
@@ -32,7 +38,11 @@ test('Перезапуск без сети на тропаре и доступ �
   await button(page, 'Вернуть текст').click()
   await counter(page, 5)
   await button(page, 'Перед иконой').click()
-  for (let n = 5; n <= 10; n++) await button(page, 'Далее').click()
+  for (let n = 5; n <= 10; n++) {
+    // Separate deliberate clicks from an accidental second tap in the same place.
+    await page.waitForTimeout(260)
+    await button(page, 'Далее').click()
+  }
   await expect(page.locator('.rubric')).toHaveText('Тропарь, глас 4')
   await page.close()
   await context.setOffline(true)
@@ -54,14 +64,23 @@ test('Перезапуск без сети на тропаре и доступ �
     .toBe(15)
   await tab.locator('summary').last().click()
   await tab.locator('details').last().getByRole('button', { name: 'Прошение' }).click()
+  await expect(tab.locator('dialog .inspect')).toBeVisible()
+  await button(tab, 'Закрыть').click()
+  await counter(tab, 10)
+  await button(tab, /^Содержание/).click()
+  await button(tab, 'Заключительная молитва').click()
+  await button(tab, 'Читать отсюда').click()
   await checkImage(tab)
   await tab.keyboard.press('ArrowRight')
-  await expect(tab.locator('h1')).toHaveText('Правило завершено')
+  await expect(tab.locator('h1')).toHaveText('Конец последования')
   await tab.reload()
-  await expect(tab.locator('h1')).toHaveText('Правило завершено')
+  await expect(tab.locator('h1')).toHaveText('Конец последования')
+  await button(tab, 'Вернуться к закладке').click()
+  await counter(tab, 10)
 })
 test('Жест, отмена, поворот, вертикальные чётки и настройки', async ({ page, isMobile }) => {
   await page.goto('./')
+  await begin(page)
   await button(page, /^Далее/).click()
   const strand = page.locator('.strand')
   if (isMobile) await strand.tap()
@@ -99,15 +118,16 @@ test('Жест, отмена, поворот, вертикальные чётк�
   await expect(page.locator('.verse')).toBeVisible()
   await expect(strand).toHaveClass(/vertical/)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'pine')
-  await drag(0, -95)
-  await counter(page, 3)
   await drag(0, 95)
+  await counter(page, 3)
+  await drag(0, -95)
   await counter(page, 2)
   await page.setViewportSize({ width: 1024, height: 768 })
   await counter(page, 2)
 })
 test('Ширина, ударения и десять бусин на телефонах, планшетах и компьютерах', async ({ page }, info) => {
   await page.goto('./')
+  await begin(page)
   await checkImage(page)
   await page.evaluate(() => document.fonts.ready)
   const snap = async (name: string) => {
@@ -125,6 +145,7 @@ test('Ширина, ударения и десять бусин на телеф�
     [320, 568],
     [390, 844],
     [430, 932],
+    [568, 320],
     [844, 390],
     [768, 1024],
     [1024, 768],
@@ -158,7 +179,15 @@ test('Ширина, ударения и десять бусин на телеф�
     const fit = await page.evaluate(() => {
       const icon = document.querySelector('.icon')?.getBoundingClientRect()
       const strand = document.querySelector('.strand')?.getBoundingClientRect()
-      return !!icon && !!strand && icon.bottom <= strand.top && strand.bottom <= window.innerHeight + 2
+      const picture = document.querySelector('.icon img')?.getBoundingClientRect()
+      return (
+        !!picture &&
+        picture.height > 75 &&
+        !!icon &&
+        !!strand &&
+        icon.bottom <= strand.top &&
+        strand.bottom <= window.innerHeight + 2
+      )
     })
     expect(fit, `icon and beads ${width}`).toBe(true)
     if (width === 390) await snap('large')
@@ -167,6 +196,7 @@ test('Ширина, ударения и десять бусин на телеф�
 })
 test('На основном экране нет серьёзных нарушений доступности', async ({ page }) => {
   await page.goto('./')
+  await begin(page)
   await button(page, /^Далее/).click()
   const report = await new AxeBuilder({ page }).analyze()
   expect(
@@ -177,6 +207,7 @@ test('На основном экране нет серьёзных наруше�
 })
 test('Смена вкладки сохраняет место и настройки', async ({ page, context }) => {
   await page.goto('./')
+  await begin(page)
   const other = await context.newPage()
   await other.goto('./')
   await button(page, /^Далее/).click()
@@ -191,6 +222,7 @@ test('Смена вкладки сохраняет место и настрой�
 test('Оформление системы и чтение в браузере без новых методов JS', async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(Array.prototype, 'at')
+    Reflect.deleteProperty(Object, 'hasOwn')
     Reflect.deleteProperty(Crypto.prototype, 'randomUUID')
   })
   await page.emulateMedia({ colorScheme: 'light' })
@@ -199,6 +231,9 @@ test('Оформление системы и чтение в браузере б
   await expect(status).toHaveAttribute('content', '#fcf8ef')
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(status).toHaveAttribute('content', '#24201c')
+  await begin(page)
+  await page.reload()
+  await expect(page.locator('.rubric')).toHaveText('Милосердия двери')
   await button(page, 'Меню').click()
   await button(page, /^Последования/).click()
   await button(page, 'Создать на основе текущего').click()

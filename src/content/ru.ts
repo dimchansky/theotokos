@@ -1,4 +1,5 @@
 import type { Item, Kind, Plan } from '../engine'
+import { bookPsalm } from './rule'
 export const names: Record<Kind, string> = {
   father: 'Отче наш',
   doors: 'Милосердия двери',
@@ -8,28 +9,48 @@ export const names: Record<Kind, string> = {
   petition: 'Прошение десятка',
   closing: 'Заключительная молитва',
   psalm: 'Сердце чисто',
+  worthy: 'Достойно есть',
 }
 export function label(item: Item) {
   return typeof item === 'string' ? names[item] + (item === 'hail' ? ' × 10' : '') : item.title
 }
-export const psalm =
-  'Се́рдце чи́сто сози́жди во мне, Бо́же, и дух прав обнови́ во утро́бе мое́й. Не отве́ржи мене́ от лица́ Твоего́ и Ду́ха Твоего́ Свята́го не отыми́ от мене́.'
+export const psalm = bookPsalm
+export const bookPlans: Plan[] = [
+  {
+    id: 'book-common',
+    name: 'Сначала «Отче наш»',
+    before: ['father', 'doors'],
+    each: ['hail', 'father', 'doors', 'spiritual', 'hymn', 'petition'],
+    after: ['closing'],
+    exceptions: {},
+  },
+  {
+    id: 'book-hymn',
+    name: 'Сначала песнопение и прошение',
+    before: ['father', 'doors'],
+    each: ['hail', 'hymn', 'petition', 'father', 'doors', 'spiritual'],
+    after: ['closing'],
+    exceptions: {},
+  },
+]
+export const isBook = (plan: Plan) => bookPlans.some((p) => p.id === plan.id)
 export const presets: Plan[] = [
+  ...bookPlans,
   {
     id: 'mp',
     name: 'С песнопениями',
     before: [],
     each: ['father', 'hail', 'hymn', 'doors', 'petition'],
     after: [],
-    exceptions: {},
+    exceptions: { 3: ['father', 'hail', 'worthy', 'doors', 'petition'] },
   },
   {
     id: 'az',
-    name: 'По молитвослову «Азбуки веры»',
+    name: 'Порядок молитв «Азбуки веры»',
     before: [],
     each: ['father', 'hail', 'hymn', 'petition', 'doors'],
     after: [],
-    exceptions: {},
+    exceptions: { 3: ['father', 'hail', 'worthy', 'petition', 'doors'] },
   },
   {
     id: 'kanavka',
@@ -47,13 +68,30 @@ export const presets: Plan[] = [
     after: ['doors'],
     exceptions: { 12: ['hail', 'psalm', 'petition'] },
   },
+  {
+    id: 'extended',
+    name: 'С молитвой за духовного отца в начале',
+    before: ['father', 'doors', 'spiritual'],
+    each: ['hail', 'hymn', 'petition'],
+    after: [],
+    exceptions: {},
+  },
 ]
 export const sources: Record<string, [string, string]> = {
+  'book-common': ['Общие молитвы, затем песнопение и прошение', ''],
+  'book-hymn': ['Песнопение и прошение, затем общие молитвы', ''],
+  extended: [
+    'По образцу вступления из сборника схиигумена Саввы. Молитвы и чтения из книги, без добавочных Евангелий сборника.',
+    'https://azbyka.ru/otechnik/Savva_Ostapenko/polnoe-sobranie-propovedej-i-pouchenij-shiigumena-savvy/4',
+  ],
   mp: [
-    'По образцу первых десятков издания Московской Патриархии 2015 года',
+    'Порядок первых пяти десятков издания Московской Патриархии 2015 года. Для остальных десятков повторена та же схема.',
     'https://rop.ru/d/3000/d/72-69279.pdf#page=3',
   ],
-  az: ['По схеме пошагового молитвослова', 'https://azbyka.ru/molitvoslov/bogorodichnoe-pravilo.html'],
+  az: [
+    'По шагам молитвослова. В десятках 7–10, 13 и 15 чтения взяты из книги. В тринадцатом есть стихи псалма 50.',
+    'https://azbyka.ru/molitvoslov/bogorodichnoe-pravilo.html',
+  ],
   kanavka: [
     'По наставлению игумении Сергии',
     'https://nne.ru/news/gruppa-vynuzhdennyh-pereselentsev-iz-donbassa-sovershila-palomnichestvo-v-svyato-troitskij-serafimo-diveevskij-monastyr/',

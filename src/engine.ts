@@ -1,4 +1,5 @@
-export type Kind = 'hail' | 'father' | 'doors' | 'spiritual' | 'closing' | 'petition' | 'hymn' | 'psalm'
+export type Kind =
+  'hail' | 'father' | 'doors' | 'spiritual' | 'closing' | 'petition' | 'hymn' | 'psalm' | 'worthy'
 export type Personal = { title: string; text: string }
 export type Item = Kind | Personal
 export type Plan = {

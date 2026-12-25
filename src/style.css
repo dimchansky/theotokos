@@ -198,7 +198,8 @@ h3 {
 h1 {
   font-size: clamp(23px, 6.45vw, 32px);
 }
-.icon,
+:where(.large.counting) .icon img,
+:where(main:not(.large.counting)) .icon,
 .full {
   background: var(--frame);
   padding: 4px;
@@ -209,6 +210,9 @@ h1 {
     0 10px 24px -6px #4b250c35;
   max-width: 100%;
   border-radius: 1px;
+}
+.icon-space {
+  display: contents;
 }
 .icon {
   display: block;
@@ -324,12 +328,28 @@ h1 {
   margin: 0 auto;
   max-width: 530px;
 }
+/* With enlarged type the prayer may need several screens. Keep the cord
+   and navigation reachable while the reader scrolls the words. */
+.counting:where(:not(.rail, .large)) .controls {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: none;
+  background: var(--page);
+  box-shadow:
+    0 -7px 10px 0 var(--page),
+    0 36px 0 0 var(--page);
+}
 footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 4px 14px 0;
   gap: 16px;
+}
+:where(.controls) > .strand,
+:where(.controls) > footer {
+  max-width: 530px;
+  margin-inline: auto;
 }
 .arrow {
   border-radius: 50%;
@@ -359,17 +379,44 @@ footer {
   margin: 3px auto;
 }
 .large .scene {
-  gap: 20px;
+  gap: 14px;
   flex: 1;
   justify-content: center;
-  padding: 12px 0 0;
+  padding: 14px 0 0;
 }
 .large .icon img {
   max-width: min(86vw, 670px);
-  max-height: max(110px, calc(calc(100 * var(--vh)) - 325px));
+  max-height: calc(40 * var(--vh));
 }
 .large h1 {
   font-size: clamp(20px, 5.2vw, 26px);
+}
+.large .memory {
+  font: inherit;
+  color: inherit;
+}
+.memory svg {
+  color: var(--accent);
+}
+.large.counting .icon-space {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 88px;
+  flex: 1;
+}
+.large.counting .icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.large.counting .icon img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-height: 100%;
+  max-width: calc(100% - 24px);
 }
 .large .reading {
   flex: none;
@@ -400,6 +447,13 @@ footer {
 .five .words {
   gap: 20px;
   padding-block: 36px;
+}
+.five .full {
+  max-height: min(320px, calc(36 * var(--vh)));
+  margin-bottom: 8px;
+}
+.note {
+  white-space: pre-line;
 }
 .five .controls {
   max-width: 420px;
@@ -521,12 +575,20 @@ footer {
   width: auto;
   filter: drop-shadow(0 1px 0.2px #f4e3ba);
 }
-.vertical {
+.strand-area {
   position: absolute;
   right: 0;
   top: 1%;
   width: 17%;
   height: calc(98% - 58px);
+}
+.vertical {
+  position: sticky;
+  top: max(8px, env(safe-area-inset-top));
+  height: min(
+    100%,
+    calc(100 * var(--vh) - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+  );
   touch-action: pan-x pinch-zoom;
   container-type: size;
 }
@@ -589,9 +651,6 @@ footer {
   .memory {
     min-height: 40px;
   }
-  .large .icon img {
-    max-height: max(130px, calc(calc(100 * var(--vh)) - 295px));
-  }
 }
 @media (min-width: 740px) and (min-height: 560px) and (orientation: landscape), (min-width: 980px) {
   .app {
@@ -606,14 +665,19 @@ footer {
   .place {
     font-size: 1.05rem;
   }
-  main.normal:where(:not(.large)) {
+  main.normal:where(:not(.large.counting)) {
     display: grid;
     grid-template-columns: 40% minmax(0, 1fr);
     gap: 5%;
     max-width: none;
     padding: 32px 0;
   }
-  .normal:where(:not(.large)) .scene {
+  .normal:where(:not(.large.counting)) .scene {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    justify-content: center;
+    min-height: calc(100 * var(--vh) - 168px);
     padding: 8px 0 0;
     align-items: center;
     gap: 26px;
@@ -624,8 +688,15 @@ footer {
     text-align: center;
   }
   .icon img {
-    max-height: min(calc(51 * var(--vh)), 55vw);
+    max-height: min(calc(46 * var(--vh)), 55vw);
     max-width: min(32vw, 390px);
+  }
+  main.large:not(.counting) {
+    grid-template-columns: 46% minmax(0, 1fr);
+  }
+  .large:not(.counting) .icon img {
+    max-height: calc(100 * var(--vh) - 268px);
+    max-width: min(38vw, 480px);
   }
   .normal:where(:not(.large)) h1 {
     font-size: clamp(24px, 2.45vw, 32px);
@@ -634,7 +705,7 @@ footer {
     max-width: 600px;
     gap: 20px;
   }
-  .normal:where(:not(.large)) .reading {
+  .normal:where(:not(.large.counting)) .reading {
     min-height: min(calc(68 * var(--vh)), 680px);
     justify-content: center;
   }
@@ -657,7 +728,9 @@ footer {
   .rubric {
     font-size: 1.15rem;
   }
-  .controls {
+  .controls,
+  :where(.controls) > .strand,
+  :where(.controls) > footer {
     max-width: 500px;
   }
   .rail .words,
@@ -665,20 +738,20 @@ footer {
     padding-right: 17%;
     padding-left: 0;
   }
-  .vertical {
+  .strand-area {
     width: 9%;
-    height: min(calc(78 * var(--vh)), 710px);
-    top: 50%;
-    transform: translateY(-50%);
+    height: 100%;
+    top: 0;
   }
-  .large {
+  .vertical {
+    height: min(calc(76 * var(--vh)), 710px);
+    top: max(calc(12 * var(--vh)), calc(50 * var(--vh) - 355px));
+  }
+  .large.counting {
     max-width: 760px;
   }
   .large .scene {
     padding-top: 20px;
-  }
-  .large .icon img {
-    max-height: max(210px, calc(calc(100 * var(--vh)) - 356px));
   }
   .large .reading {
     gap: 0;
@@ -707,25 +780,33 @@ footer {
     max-width: none;
     padding: 0;
   }
-  main.normal:where(:not(.large)) {
+  main.normal:where(:not(.large.counting)) {
     display: grid;
     grid-template-columns: 34% minmax(0, 1fr);
     gap: 4%;
     max-width: none;
     padding: 0;
   }
-  .normal:where(:not(.large)) .scene {
-    gap: 14px;
+  .normal:where(:not(.large.counting)) .scene {
+    position: sticky;
+    top: 6px;
+    align-self: start;
+    justify-content: center;
+    min-height: calc(100 * var(--vh) - 58px);
+    gap: 12px;
     padding: 10px 0;
     align-items: center;
     text-align: center;
   }
   .normal:where(:not(.large)) .icon img {
-    max-height: calc(38 * var(--vh));
+    max-height: calc(32 * var(--vh));
     max-width: 25vw;
   }
   .normal:where(:not(.large)) h1 {
     font-size: 20px;
+  }
+  .normal:where(:not(.large)) .memory {
+    font-size: 15px;
   }
   .normal .words {
     gap: 6px;
@@ -737,6 +818,7 @@ footer {
   }
   .normal .verse {
     font-size: calc(18px * var(--zoom));
+    line-height: 1.34;
   }
   .rail .reading {
     padding-right: 17%;
@@ -744,23 +826,32 @@ footer {
   .rail .controls {
     padding: 0;
   }
-  .vertical {
+  .strand-area {
     width: 10%;
     height: 100%;
     top: 0;
-    transform: none;
+  }
+  .vertical {
+    height: min(100%, calc(100 * var(--vh) - 68px - env(safe-area-inset-bottom)));
   }
   .strand:not(.vertical) {
     height: 52px;
   }
-  .large .scene {
-    gap: 10px;
+  .large.counting .scene {
+    gap: 6px;
+    padding-top: 6px;
   }
   .large h1 {
     font-size: 17px;
   }
-  .large .icon img {
-    max-height: max(90px, calc(calc(100 * var(--vh)) - 234px));
+  .large:not(.counting) .icon img {
+    max-height: calc(49 * var(--vh));
+    max-width: 29vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .normal.counting .divider {
+    display: none;
   }
 }
 dialog {
@@ -977,7 +1068,7 @@ input[type="file"] {
     font-size: calc(18px * var(--zoom));
     line-height: 1.32;
   }
-  .normal .memory {
+  .normal:where(:not(.large)) .memory {
     font-size: 14px;
   }
   .strand:not(.vertical) {
