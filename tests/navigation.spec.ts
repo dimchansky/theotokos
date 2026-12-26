@@ -70,6 +70,33 @@ test('Два равных варианта до выбора, текущее м�
   await expect(page.locator('.rubric')).toHaveText('Отче наш')
 })
 
+test('Клавиши работают с момента появления восстановленного счётчика', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('main .book-choice button').first().click()
+  await button(page, 'Начать правило').click()
+  for (let n = 0; n < 8; n++) await page.keyboard.press('ArrowRight')
+  const counter = page.locator('.counter')
+  await expect(counter).toHaveText('Молитва 7 из 10')
+
+  // Send the first key in the same turn that exposes the counter, before a later effect can run.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.counter')) return
+      observer.disconnect()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.reload()
+  await expect(counter).toHaveText('Молитва 8 из 10')
+  await page.keyboard.press('ArrowRight')
+  await expect(counter).toHaveText('Молитва 9 из 10')
+  await page.keyboard.press('ArrowRight')
+  await expect(counter).toHaveText('Молитва 10 из 10')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.rubric')).toHaveText('Отче наш')
+})
+
 test('У остальных порядков видны отличия и исключения до начала, а тексты и источник раскрываются отдельно', async ({
   page,
 }) => {

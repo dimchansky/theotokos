@@ -199,7 +199,7 @@ export default function App() {
     change({ icon: !large }, 'reading')
     scroll()
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (screen || home || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
