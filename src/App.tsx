@@ -94,9 +94,12 @@ export default function App() {
     if (screen) {
       if (!node.open) node.showModal()
       node.scrollTop = 0
-      node.querySelector('h2')?.focus()
+      node.querySelector<HTMLElement>('.sheet')?.focus({ preventScroll: true })
     } else node.close()
   }, [screen])
+  useLayoutEffect(() => {
+    if (warning) dialog.current?.querySelector<HTMLElement>('.save-error')?.focus()
+  }, [warning])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = s.theme
     const system = window.matchMedia('(prefers-color-scheme: dark)')
@@ -199,7 +202,7 @@ export default function App() {
     change({ icon: !large }, 'reading')
     scroll()
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (screen || home || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -466,22 +469,34 @@ export default function App() {
           back()
         }}
       >
-        <div className="sheet">
-          <div className="sheethead">
-            {stack.length > 1 ? (
-              <button type="button" aria-label={t.back} onClick={back}>
-                <ChevronLeft />
-              </button>
-            ) : (
-              <Cross />
-            )}
-            <h2 id="dialog-title" tabIndex={-1}>
-              {screen === 'contents' && isFive ? t.prayers : screen ? screens[screen] : ''}
-            </h2>
-            <button type="button" aria-label={t.close} onClick={close}>
-              <X size={21} />
+        <div className="sheethead">
+          {stack.length > 1 ? (
+            <button type="button" aria-label={t.back} onClick={back}>
+              <ChevronLeft />
             </button>
-          </div>
+          ) : (
+            <Cross />
+          )}
+          <h2 id="dialog-title">
+            {screen === 'contents' && isFive ? t.prayers : screen ? screens[screen] : ''}
+          </h2>
+          <button type="button" aria-label={t.close} onClick={close}>
+            <X size={21} />
+          </button>
+        </div>
+        {/* The story has no controls to return keyboard focus to the scrollable text. */}
+        <section
+          key={screen}
+          className="sheet"
+          tabIndex={screen === 'story' ? 0 : -1}
+          aria-labelledby="dialog-title"
+          onFocus={({ target, currentTarget }) => {
+            // Firefox can leave the entire icon outside the visible part of a focused button.
+            if (target !== currentTarget && target.matches(':focus-visible')) {
+              target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }
+          }}
+        >
           {screen === 'menu' && menu}
           {screen === 'settings' && <Settings state={s} change={change} help={() => open('help')} />}
           {screen === 'help' && <Help status={status} about={() => open('about')} />}
@@ -712,11 +727,11 @@ export default function App() {
             </>
           )}
           {warning && (
-            <p role="alert" className="save-error">
+            <p role="alert" tabIndex={-1} className="save-error">
               {warning}
             </p>
           )}
-        </div>
+        </section>
       </dialog>
     </div>
   )
