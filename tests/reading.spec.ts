@@ -36,12 +36,12 @@ async function menu(page: Page, option: RegExp) {
 }
 
 async function preview(page: Page, name: RegExp) {
-  await menu(page, /^Последования/)
+  await menu(page, /^(Сменить порядок|Выбрать порядок чтения)/)
   await page.getByRole('dialog').getByRole('button', { name }).click()
 }
 
 async function section(page: Page, title: RegExp) {
-  await button(page, /^Содержание/).click()
+  await button(page, /^(Десятки и молитвы|Молитвы) · /).click()
   const entry = page
     .getByRole('dialog')
     .locator('details')
@@ -70,7 +70,7 @@ test('Краткие прошения начинаются с двух моли�
   await thirteenth.getByRole('button', { name: 'Сердце чисто' }).click()
   await button(page, 'Читать отсюда').click()
   await page.reload()
-  await expect(button(page, 'Содержание · Десяток 13 из 15')).toBeVisible()
+  await expect(button(page, 'Десятки и молитвы · Десяток 13 из 15')).toBeVisible()
   await expect(title).toHaveText('Сердце чисто')
   await button(page, /^Далее/).click()
   await expect(title).toHaveText('Прошение')
@@ -104,7 +104,7 @@ test('Сохранённая копия меняет только второй �
   await second.getByRole('button', { name: 'Отче наш' }).click()
   await button(page, 'Читать отсюда').click()
   await button(page, /^Далее/).click()
-  await expect(button(page, 'Содержание · Десяток 2 из 15')).toBeVisible()
+  await expect(button(page, 'Десятки и молитвы · Десяток 2 из 15')).toBeVisible()
   await expect(button(page, /^Чётки\. Молитва 1 из 10/)).toBeVisible()
 
   await preview(page, /^На Канавке/)
@@ -129,10 +129,10 @@ test('Оглавления ведут к отдельным молитвам, и
   await button(page, 'Читать отсюда').click()
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Распятие Господа')
-  await expect(button(page, 'Содержание · Молитва 4 из 5')).toBeVisible()
+  await expect(button(page, 'Молитвы · Молитва 4 из 5')).toBeVisible()
   await menu(page, /^Богородичное правило/)
   await page.reload()
-  await expect(button(page, 'Содержание · Десяток 3 из 15')).toBeVisible()
+  await expect(button(page, 'Десятки и молитвы · Десяток 3 из 15')).toBeVisible()
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Тропарь, глас 4')
   await menu(page, /^Пяточисленные молитвы/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Распятие Господа')

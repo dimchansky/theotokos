@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { type MouseEvent, useRef, useState } from 'react'
 import { fiveName, screens, reader as t } from './content'
+import { Ornament } from './Ornament'
 import { Divider, Prayer, Strand } from './Prayer'
 
 type Props = {
@@ -68,9 +69,7 @@ function Words({ isFive, bead, prayer, hidden }: Pick<Props, 'isFive' | 'bead' |
       {isFive && (
         <>
           <div className="eyebrow">{fiveName}</div>
-          {prayer.id === 'image' && (
-            <img className="full" src={`${import.meta.env.BASE_URL}icons/five.jpg`} alt={prayer.title} />
-          )}
+          {prayer.id === 'image' && <Ornament art="five" alt={prayer.title} />}
           <h1>{prayer.title}</h1>
         </>
       )}

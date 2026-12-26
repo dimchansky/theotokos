@@ -53,7 +53,7 @@ test('Перезапуск без сети на тропаре и доступ �
   await counter(tab, 10)
   await expect(tab.locator('main.large')).toBeVisible()
   await expect(tab.locator('.verse')).toHaveCount(0)
-  await button(tab, /^Содержание/).click()
+  await button(tab, /^Десятки и молитвы/).click()
   await expect(tab.locator('summary img')).toHaveCount(15)
   await expect
     .poll(() =>
@@ -67,7 +67,7 @@ test('Перезапуск без сети на тропаре и доступ �
   await expect(tab.locator('dialog .inspect')).toBeVisible()
   await button(tab, 'Закрыть').click()
   await counter(tab, 10)
-  await button(tab, /^Содержание/).click()
+  await button(tab, /^Десятки и молитвы/).click()
   await button(tab, 'Заключительная молитва').click()
   await button(tab, 'Читать отсюда').click()
   await checkImage(tab)
@@ -235,7 +235,7 @@ test('Оформление системы и чтение в браузере б
   await page.reload()
   await expect(page.locator('.rubric')).toHaveText('Милосердия двери')
   await button(page, 'Меню').click()
-  await button(page, /^Последования/).click()
+  await button(page, /^(Сменить порядок|Выбрать порядок чтения)/).click()
   await button(page, 'Создать на основе текущего').click()
   await expect(page.getByLabel('Название последования')).toBeVisible()
 })
