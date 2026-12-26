@@ -855,12 +855,20 @@ dialog {
   max-width: 100%;
   overscroll-behavior: contain;
 }
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
 dialog::backdrop {
   background: #20170f77;
   backdrop-filter: blur(4px);
 }
 .sheet {
-  padding: 0 clamp(16px, 5vw, 30px) 30px;
+  overflow: auto;
+  min-height: min(120px, 32vh);
+  scroll-padding-block: 6px;
+  outline-offset: -4px;
+  padding: 18px clamp(16px, 5vw, 30px) 30px;
 }
 .sheethead,
 .row,
@@ -872,19 +880,26 @@ summary,
   align-items: center;
 }
 .sheethead {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  flex: none;
+  margin-inline: clamp(16px, 5vw, 30px);
   gap: 7px;
   min-height: 70px;
   justify-content: space-between;
   background: var(--page);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 18px;
 }
 .sheethead > svg {
   margin: 0 13px;
   color: var(--gold);
+}
+@supports selector(:has(*)) {
+  .sheet:focus-visible {
+    outline-color: transparent;
+  }
+  .sheethead:has(+ .sheet:focus-visible) {
+    border-color: var(--accent);
+    box-shadow: 0 1px var(--accent);
+  }
 }
 .sheethead h2 {
   font-size: 1.38rem;
@@ -916,6 +931,9 @@ summary,
   margin: 24px auto;
   max-width: 95%;
   max-height: calc(67 * var(--vh));
+}
+.sheet > .full:first-child {
+  margin-top: 6px;
 }
 .sheet .verse {
   text-align: center;

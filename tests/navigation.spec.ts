@@ -226,7 +226,8 @@ test('На узком экране с увеличенным текстом пр
     const hidden = await dialog(page).evaluate((el) => {
       const target = document.activeElement
       const head = el.querySelector('.sheethead')
-      if (!head || !target || head.contains(target) || !el.contains(target)) return null
+      if (!head || !target || !el.contains(target)) return 'Фокус вне окна'
+      if (head.contains(target)) return null
       const r = target.getBoundingClientRect()
       return r.bottom <= head.getBoundingClientRect().bottom ||
         r.top >= el.getBoundingClientRect().bottom
@@ -235,4 +236,95 @@ test('На узком экране с увеличенным текстом пр
     })
     expect(hidden).toBeNull()
   }
+  await dialog(page).getByLabel('Название последования').focus()
+  for (const label of ['Ниже · Отче наш', 'Убрать · Отче наш']) {
+    await page.keyboard.press('Tab')
+    const control = button(page, label).first()
+    await expect(control).toBeFocused()
+    await expect(control).toBeInViewport({ ratio: 0.95 })
+  }
+})
+
+test('При увеличенных интервалах видны поля от конца редактора до начала и обратно', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./')
+  await page.addStyleTag({
+    content: `:root {font-size:34px!important}
+      dialog * {letter-spacing:.12em!important;word-spacing:.16em!important;line-height:1.5!important}`,
+  })
+  await page.locator('main .book-choice button').first().click()
+  await button(page, 'Создать свою копию').click()
+  const title = dialog(page).getByLabel('Название последования')
+  const save = button(page, 'Сохранить последование')
+  await save.focus()
+  for (const [key, stop] of [
+    ['Shift+Tab', title],
+    ['Tab', save],
+  ] as const) {
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press(key)
+      const visible = await dialog(page).evaluate(async (el) => {
+        const target = document.activeElement
+        const head = el.querySelector('.sheethead')
+        const body = el.querySelector('.sheet')
+        if (!head || !body || !target || !body.contains(target)) return false
+        // WebKit can scroll text inputs on the next frame after focus changes.
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+        if (document.activeElement !== target) return false
+        const r = target.getBoundingClientRect()
+        const b = body.getBoundingClientRect()
+        const d = el.getBoundingClientRect()
+        return (
+          r.bottom > Math.max(head.getBoundingClientRect().bottom, b.top, d.top) &&
+          r.top < Math.min(b.bottom, d.bottom) &&
+          r.left >= b.left - 1 &&
+          r.right <= b.right + 1 &&
+          target.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) &&
+          body.scrollWidth <= body.clientWidth + 1 &&
+          el.scrollWidth <= el.clientWidth + 1
+        )
+      })
+      expect(visible).toBe(true)
+      if (await stop.evaluate((el) => el === document.activeElement)) break
+    }
+    await expect(stop).toBeFocused()
+  }
+  await button(page, 'Назад').click()
+  await expect(dialog(page)).toHaveAccessibleName('Порядок молитв')
+  expect(
+    await dialog(page)
+      .locator('.sheet')
+      .evaluate((el) => el.scrollTop),
+  ).toBe(0)
+})
+
+test('С клавиатуры можно дочитать пояснение и открыть список с начала', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./')
+  await page.locator('main .book-choice button').first().click()
+  await button(page, 'Начать правило').click()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.locator('main .memory').click()
+  const body = dialog(page).getByRole('region')
+  await expect(body).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(button(page, 'Закрыть')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(body).toBeFocused()
+  await page.keyboard.press('End')
+  await expect
+    .poll(() =>
+      body.evaluate((el) => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop <= 1),
+    )
+    .toBe(true)
+  await button(page, 'Закрыть').click()
+  await page.locator('.place').click()
+  await expect(dialog(page)).toHaveAccessibleName('Десятки и молитвы')
+  await expect(dialog(page).locator('.reading-place')).toBeInViewport()
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(0)
 })

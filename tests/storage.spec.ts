@@ -26,6 +26,17 @@ test('Ошибка записи не закрывает редактор, пов
   })
   await button(page, 'Сохранить последование').click()
   await expect(page.getByRole('alert')).toContainText('в редакторе')
+  await expect(page.getByRole('alert')).toBeInViewport()
+  await page.keyboard.press('Shift+Tab')
+  const retry = button(page, 'Сохранить последование')
+  await expect(retry).toBeFocused()
+  await expect(retry).toBeInViewport()
+  expect(
+    await retry.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+    }),
+  ).toBe(true)
   await expect(field).toHaveValue('Моя копия')
   expect(await stored(page)).toBe(previous)
   await button(page, 'Сохранить последование').click()
