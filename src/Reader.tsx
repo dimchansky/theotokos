@@ -33,15 +33,17 @@ function Scene({
   return (
     <section className="scene">
       <div className="icon-space">
-        <button
-          className="icon"
-          type="button"
-          aria-label={large ? t.showText : t.iconMode}
-          aria-pressed={large}
-          onClick={toggleIcon}
-        >
-          <img key={image} src={image} alt={d.title} />
-        </button>
+        <div className="icon-fit">
+          <button
+            className="icon"
+            type="button"
+            aria-label={large ? t.showText : t.iconMode}
+            aria-pressed={large}
+            onClick={toggleIcon}
+          >
+            <img key={image} src={image} alt={d.title} />
+          </button>
+        </div>
       </div>
       {large ? (
         <h1>

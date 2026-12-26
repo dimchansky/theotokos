@@ -77,7 +77,7 @@ test('Крест и обе черты по центру молитвы при с
   await checkAlignment(page, 390, 844)
   await button(page, 'Перед иконой').click()
   await expect(page.locator('.words')).toHaveCount(0)
-  await button(page, 'Вернуть текст').click()
+  await button(page, 'Вернуться к обычному виду').click()
   await button(page, 'Богородице Дево').click()
   await expect(page.locator('.verse')).toBeVisible()
   for (const [action, count] of [

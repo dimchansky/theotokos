@@ -35,7 +35,7 @@ test('Перезапуск без сети на тропаре и доступ �
   await button(page, 'Перед иконой').click()
   await page.locator('.strand').click()
   await counter(page, 5)
-  await button(page, 'Вернуть текст').click()
+  await button(page, 'Вернуться к обычному виду').click()
   await counter(page, 5)
   await button(page, 'Перед иконой').click()
   for (let n = 5; n <= 10; n++) {
@@ -191,7 +191,7 @@ test('Ширина, ударения и десять бусин на телеф�
     })
     expect(fit, `icon and beads ${width}`).toBe(true)
     if (width === 390) await snap('large')
-    await button(page, 'Вернуть текст').click()
+    await button(page, 'Вернуться к обычному виду').click()
   }
 })
 test('На основном экране нет серьёзных нарушений доступности', async ({ page }) => {

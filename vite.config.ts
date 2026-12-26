@@ -42,8 +42,7 @@ export default defineConfig({
         manifestTransforms: [
           async (manifest) => {
             for (const entry of manifest) {
-              if (!entry.url.endsWith('.jpg')) continue
-              const data = readFileSync(join('public', entry.url))
+              const data = readFileSync(join('dist', entry.url))
               entry.integrity = `sha256-${createHash('sha256').update(data).digest('base64')}`
             }
             return { manifest }

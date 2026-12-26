@@ -111,7 +111,15 @@ function Group({
     </div>
   )
 }
-export function Editor({ base, onSave }: { base: Plan; onSave: (p: Plan) => void }) {
+export function Editor({
+  base,
+  plans,
+  onSave,
+}: {
+  base: Plan
+  plans: Plan[]
+  onSave: (p: Plan) => void
+}) {
   const [p, set] = useState(base)
   const [exception, choose] = useState(0)
   function edit(items?: Item[]) {
@@ -126,6 +134,9 @@ export function Editor({ base, onSave }: { base: Plan; onSave: (p: Plan) => void
         {t.planTitle}
         <input maxLength={65} value={p.name} onChange={(e) => set({ ...p, name: e.target.value })} />
       </label>
+      {plans.some((other) => other.id !== p.id && other.name.trim() === p.name.trim()) && (
+        <p role="status">{t.sameName}</p>
+      )}
       <h3>{t.beforeRule}</h3>
       <Group items={p.before} change={(before) => set({ ...p, before })} />
       <h3>{t.eachDecade}</h3>

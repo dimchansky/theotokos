@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
+import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { names, preferences as t } from './content'
 import { Prayer } from './Prayer'
 import type { State, Update } from './storage'
@@ -59,15 +59,15 @@ export function Settings({ state, change, help }: { state: State; change: Update
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        className="option"
-        aria-pressed={state.icon}
-        onClick={() => change({ icon: !state.icon })}
-      >
+      <label className="option">
         {t.iconDuringRepetitions}
-        {state.icon && <Check />}
-      </button>
+        <input
+          type="checkbox"
+          checked={state.icon}
+          onChange={(e) => change({ icon: e.target.checked })}
+        />
+      </label>
+      <p className="icon-hint">{t.iconHint}</p>
       <h3>{t.fromMemory}</h3>
       <p>{t.fromMemoryHint}</p>
       {(['father', 'doors', 'hail'] as const).map((k) => (

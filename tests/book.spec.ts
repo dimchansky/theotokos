@@ -172,7 +172,7 @@ test('Икона с первого шага, границы нити, нажат
   await count(1)
   await hit(true)
   await count(2)
-  await btn(page, 'Вернуть текст').click()
+  await btn(page, 'Вернуться к обычному виду').click()
   await hit(false)
   await count(1)
   await hit(true)

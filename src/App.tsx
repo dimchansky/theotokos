@@ -29,6 +29,7 @@ import {
   sources,
   reader as t,
 } from './content'
+import { updates } from './content/offline.ru'
 import { Editor } from './Editor'
 import { advance, type Plan, sequence } from './engine'
 import { BookChoice, details, OrderPreview, OtherChoices, samePlan } from './Orders'
@@ -56,7 +57,7 @@ export default function App() {
   const [scene, setScene] = useState(0)
 
   const dialog = useRef<HTMLDialogElement>(null)
-  const status = useOffline()
+  const { status, canReload } = useOffline(!!warning)
   const steps = useMemo(() => sequence(s.active), [s.active])
   const screen = stack[stack.length - 1]
   function open(panel: Screen) {
@@ -132,15 +133,9 @@ export default function App() {
   const rail = Boolean(bead && !large && s.vertical)
   const hidden = !isFive && typeof step.item === 'string' && s.hidden.includes(step.item)
   const heading = isFive ? fiveName : ruleName
-  const location = done
-    ? heading
-    : isFive
-      ? sectionName(part.part)
-      : step.section === 'before'
-        ? t.start
-        : step.section === 'after'
-          ? t.end
-          : decadeName(decade)
+  const ruleLocation =
+    step.section === 'before' ? t.start : step.section === 'after' ? t.end : decadeName(step.decade)
+  const location = done ? heading : isFive ? sectionName(part.part) : ruleLocation
   const counter = bead ? t.counter(bead) : prayer.title
   const reading = decades[scene]
   const scroll = () => {
@@ -204,8 +199,20 @@ export default function App() {
   }
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (screen || home || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (screen || home || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'PageDown' || e.key === 'PageUp') {
+        const panel = document.querySelector('main .controls')
+        if (!panel || getComputedStyle(panel).position !== 'sticky') return
+        // Native paging includes the lines hidden by the pinned controls.
+        // Leave one line of overlap even at the largest reading size.
+        const line = parseFloat(
+          getComputedStyle(document.querySelector('main .verse') ?? panel).lineHeight,
+        )
+        const distance = panel.getBoundingClientRect().top - (line || 32)
+        if (distance <= 0) return
+        e.preventDefault()
+        window.scrollBy(0, e.key === 'PageDown' ? distance : -distance)
+      } else if (!e.repeat && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         e.preventDefault()
         move(e.key === 'ArrowRight' ? 1 : -1)
       }
@@ -225,6 +232,12 @@ export default function App() {
   function edit(plan: Plan) {
     setDraft(plan)
     open('edit')
+  }
+  function copy(plan: Plan) {
+    const names = new Set(s.plans.map((p) => p.name.trim()))
+    let name = t.personalName
+    for (let n = 2; names.has(name); n++) name = `${t.personalName} ${n}`
+    edit({ ...plan, id: newPlanId(), name })
   }
   const progress = isFive ? t.progress(Math.min(index + 1, list.length), list.length) : location
   const next =
@@ -295,6 +308,13 @@ export default function App() {
                   ? t.resumeAt(s.fiveIndex + 1)
                   : t.sorrows}
           </small>
+          {isFive && s.chosen && (
+            <small>
+              {ruleDone
+                ? t.finished
+                : `${ruleLocation} · ${step.bead ? t.counter(step.bead) : details(step.item, step.decade).title}`}
+            </small>
+          )}
         </span>
         <ChevronRight />
       </button>
@@ -314,6 +334,11 @@ export default function App() {
       <p className="status" role="status">
         {status}
       </p>
+      {canReload && (
+        <button type="button" className="primary" onClick={() => window.location.reload()}>
+          {updates.reload}
+        </button>
+      )}
     </>
   )
   const previewSource = sources[candidate.id]
@@ -338,11 +363,7 @@ export default function App() {
           {t.keepOrder}
         </button>
       )}
-      <button
-        type="button"
-        className="option"
-        onClick={() => edit({ ...candidate, id: newPlanId(), name: t.personalName })}
-      >
+      <button type="button" className="option" onClick={() => copy(candidate)}>
         {t.copy}
         <ChevronRight />
       </button>
@@ -536,11 +557,7 @@ export default function App() {
               )}
               <OtherChoices active={active} preview={preview} plans={s.plans} />
               {s.chosen && (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => edit({ ...s.active, id: newPlanId(), name: t.personalName })}
-                >
+                <button type="button" className="link" onClick={() => copy(s.active)}>
                   {t.create}
                 </button>
               )}
@@ -550,6 +567,7 @@ export default function App() {
           {screen === 'edit' && (
             <Editor
               base={draft}
+              plans={s.plans}
               onSave={(plan) => {
                 if (!change({ plans: [...s.plans.filter((p) => p.id !== plan.id), plan] })) return
                 select(plan)
