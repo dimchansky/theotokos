@@ -99,6 +99,7 @@ export function Help({ status, about }: { status: string; about: () => void }) {
         <ChevronRight />
       </button>
       <h3>{t.howToRead}</h3>
+      <p>{t.orderHelp}</p>
       <p>{t.gesturesHelp}</p>
       <p>{t.beadsHelp}</p>
       <h3>{t.offline}</h3>

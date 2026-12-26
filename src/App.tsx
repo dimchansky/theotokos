@@ -1,11 +1,12 @@
 import {
   ALargeSmall,
+  Bookmark,
   BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
-  List,
+  Menu,
   Minimize2,
   Settings2,
   X,
@@ -30,7 +31,8 @@ import {
 } from './content'
 import { Editor } from './Editor'
 import { advance, type Plan, sequence } from './engine'
-import { BookChoice, details, OrderPreview } from './Orders'
+import { BookChoice, details, OrderPreview, OtherChoices, samePlan } from './Orders'
+import { Ornament } from './Ornament'
 import { Cross, Prayer } from './Prayer'
 import { Reader } from './Reader'
 import { Help, Settings } from './Settings'
@@ -143,7 +145,17 @@ export default function App() {
   }
   const mark = isFive ? s.fiveBookmark : s.bookmark
   const updated = presets.find((p) => p.id === s.active.id)
-  const hasChange = updated && JSON.stringify(updated) !== JSON.stringify(s.active)
+  const active = s.chosen ? s.active : undefined
+  const hasChange = active && updated && !samePlan(updated, active)
+  const isCurrent = active && samePlan(active, candidate)
+  const previous = active && ![...presets, ...s.plans].some((p) => samePlan(active, p))
+  const ruleDone = s.index >= steps.length
+  const resume = isCurrent && !ruleDone
+  function continueRule() {
+    // Another tab may have switched to the Five Prayers while this order was open.
+    if (isFive) change({ isFive: false }, 'reading')
+    close()
+  }
   const target = steps[Math.min(inspect, steps.length - 1)]
   const inspected = isFive
     ? five[Math.min(inspect, five.length - 1)]
@@ -242,7 +254,7 @@ export default function App() {
             {done ? t.toFinish : `${index ? t.resume : t.read} · ${progress}`}
           </button>
           <button type="button" className="option" onClick={() => open('contents')}>
-            {isFive ? screens.preview : t.contents}
+            {isFive ? t.prayers : screens.contents}
             <ChevronRight />
           </button>
           {returnButton}
@@ -251,7 +263,7 @@ export default function App() {
       {!isFive && (
         <button type="button" className="option" onClick={() => open('plans')}>
           <span>
-            {screens.plans}
+            {s.chosen ? t.changeOrder : t.pickOrder}
             {s.chosen && <small>{s.active.name}</small>}
           </span>
           <ChevronRight />
@@ -304,10 +316,20 @@ export default function App() {
   const previewSource = sources[candidate.id]
   const planView = (
     <>
-      <OrderPreview plan={candidate} />
-      <button type="button" className="primary" onClick={() => start(candidate)}>
-        {t.begin}
-      </button>
+      <OrderPreview plan={candidate}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => (resume ? continueRule() : start(candidate))}
+        >
+          {resume ? t.resume : t.begin}
+        </button>
+        {resume && (s.index > 0 || s.bookmark !== undefined) && (
+          <button type="button" className="link" onClick={() => start(candidate)}>
+            {t.reset}
+          </button>
+        )}
+      </OrderPreview>
       {hasChange && candidate.id === s.active.id && (
         <button type="button" className="option" onClick={() => start(s.active)}>
           {t.keepOrder}
@@ -346,15 +368,15 @@ export default function App() {
     <div className="app" style={{ '--zoom': s.size / 100 } as CSSProperties}>
       <header>
         <button type="button" aria-label={t.menu} onClick={() => open('menu')}>
-          <List size={25} />
+          <Menu size={25} />
         </button>
         {home ? (
-          <span className="heading">{t.fromBook}</span>
+          <span className="heading">{t.bookOptions}</span>
         ) : (
           <button
             type="button"
             className="place"
-            aria-label={`${screens.contents} · ${location}`}
+            aria-label={`${isFive ? t.prayers : screens.contents} · ${location}`}
             onClick={() => open('contents')}
           >
             {location}
@@ -386,14 +408,14 @@ export default function App() {
       </div>
       {home ? (
         <main className="home">
-          <img alt="" src={`${import.meta.env.BASE_URL}icons/introduction.jpg`} />
+          <Ornament art="introduction" />
           <h1>{ruleName}</h1>
           <button type="button" className="link" onClick={() => open('about')}>
             {screens.about}
           </button>
-          <BookChoice preview={preview} />
-          <button type="button" className="option" onClick={() => open('plans')}>
-            {t.otherPlans}
+          <BookChoice home preview={preview} />
+          <button type="button" className="option" onClick={() => open('others')}>
+            {screens.others}
             <ChevronRight />
           </button>
           <button type="button" className="option" onClick={switchRule}>
@@ -454,7 +476,7 @@ export default function App() {
               <Cross />
             )}
             <h2 id="dialog-title" tabIndex={-1}>
-              {screen ? screens[screen] : ''}
+              {screen === 'contents' && isFive ? t.prayers : screen ? screens[screen] : ''}
             </h2>
             <button type="button" aria-label={t.close} onClick={close}>
               <X size={21} />
@@ -466,10 +488,7 @@ export default function App() {
           {screen === 'transfer' && <Transfer state={s} change={change} />}
           {(screen === 'about' || screen === 'aboutFive') && (
             <article className="preface">
-              <img
-                src={`${import.meta.env.BASE_URL}icons/${screen === 'about' ? 'introduction' : 'five'}.jpg`}
-                alt=""
-              />
+              <Ornament art={screen === 'about' ? 'introduction' : 'five'} />
               <p>{t.aboutSource}</p>
               {(screen === 'about' ? introduction : fiveIntroduction).map((p) => (
                 <Prayer key={p} text={p} />
@@ -479,21 +498,28 @@ export default function App() {
               </button>
             </article>
           )}
-          {screen === 'plans' && (
+          {(screen === 'plans' || screen === 'others') && (
             <>
-              <p>{t.choose}</p>
-              {about}
-              <BookChoice preview={preview} />
-              <h3>{t.otherPlans}</h3>
-              {[...presets.filter((p) => !isBook(p)), ...s.plans].map((p) => (
-                <button type="button" className="option" key={p.id} onClick={() => preview(p)}>
-                  <span>
-                    {p.name}
-                    <small>{sources[p.id]?.[0] ?? t.personal}</small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
+              {(s.chosen || screen === 'others') && (
+                <p className="order-guide">{s.chosen ? t.orderHelp : t.choose}</p>
+              )}
+              {screen === 'plans' && (
+                <>
+                  {previous && (
+                    <div className="prior-order">
+                      <b>{t.earlier}</b>
+                      <span>{s.active.name}</span>
+                      <button type="button" className="link" onClick={continueRule}>
+                        {ruleDone ? t.toFinish : t.resume}
+                      </button>
+                    </div>
+                  )}
+                  <h3>{t.bookOptions}</h3>
+                  <BookChoice active={active} preview={preview} />
+                  <h3>{screens.others}</h3>
+                </>
+              )}
+              <OtherChoices active={active} preview={preview} plans={s.plans} />
               {s.chosen && (
                 <button
                   type="button"
@@ -516,108 +542,140 @@ export default function App() {
               }}
             />
           )}
-          {screen === 'contents' &&
-            (isFive ? (
-              parts.map((p, i) => (
-                <details key={p} open={part.part === i}>
-                  <summary>{p}</summary>
-                  {five.map(
-                    (entry, j) =>
-                      entry.part === i && (
-                        <button
-                          type="button"
-                          className="option"
-                          key={entry.title}
-                          aria-current={index === j ? 'step' : undefined}
-                          onClick={() => peek(j)}
-                        >
-                          {j + 1}. {entry.title}
-                          <ChevronRight />
-                        </button>
-                      ),
-                  )}
-                </details>
-              ))
-            ) : (
-              <>
-                <button type="button" className="option" onClick={() => open('plans')}>
-                  {s.active.name}
-                  <ChevronRight />
-                </button>
-                {steps.map(
-                  (entry, j) =>
-                    entry.section === 'before' && (
-                      <button
-                        type="button"
-                        className="option"
-                        key={entry.position}
-                        onClick={() => peek(j)}
-                      >
-                        {details(entry.item, entry.decade).title}
-                        <ChevronRight />
-                      </button>
-                    ),
+          {screen === 'contents' && (
+            <>
+              <div className="reading-place">
+                <div>
+                  <Bookmark size={18} />
+                  {done ? t.lastPage : t.currentStep}
+                </div>
+                {!done && (
+                  <strong>
+                    {location} · {bead ? prayer.title : counter}
+                    {bead && <span className="current-bead">{counter}</span>}
+                  </strong>
                 )}
-                {decades.map((entry, i) => (
-                  <details key={entry.title} open={i === decade}>
-                    <summary>
-                      <img className="thumbnail" src={image(i)} alt="" />
-                      <span>
-                        {i + 1}. {entry.title}
-                      </span>
-                    </summary>
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => {
-                        setScene(i)
-                        open('story')
-                      }}
-                    >
-                      {screens.story}
+                {!isFive && (
+                  <div className="change-order">
+                    <span>
+                      {isBook(s.active) ? t.afterTen : t.currentOrder}
+                      <b>{s.active.name}</b>
+                    </span>
+                    <button type="button" onClick={() => open('plans')}>
+                      {t.changeOrder}
+                      <ChevronRight size={17} />
                     </button>
-                    {steps.map(
-                      (item, j) =>
-                        item.section === 'each' &&
-                        item.decade === i &&
-                        (!item.bead || item.bead === 1) && (
+                  </div>
+                )}
+              </div>
+              {isFive ? (
+                parts.map((p, i) => (
+                  <details key={p} open={part.part === i}>
+                    <summary>{p}</summary>
+                    {five.map(
+                      (entry, j) =>
+                        entry.part === i && (
                           <button
                             type="button"
                             className="option"
-                            key={item.position}
-                            aria-current={
-                              index === j || (item.bead && index > j && index < j + 10)
-                                ? 'step'
-                                : undefined
-                            }
-                            onClick={() =>
-                              item.bead && index >= j && index < j + 10 ? close() : peek(j)
-                            }
+                            key={entry.title}
+                            aria-current={index === j ? 'step' : undefined}
+                            onClick={() => peek(j)}
                           >
-                            {details(item.item, item.decade).title}
-                            {item.bead ? ' × 10' : ''}
-                            <ChevronRight />
+                            {j + 1}. {entry.title}
+                            {index === j ? <Bookmark /> : <ChevronRight />}
                           </button>
                         ),
                     )}
                   </details>
-                ))}
-                {steps.map(
-                  (entry, j) =>
-                    entry.section === 'after' && (
+                ))
+              ) : (
+                <>
+                  {s.active.before.length > 0 && <h3>{t.start}</h3>}
+                  {steps.map(
+                    (entry, j) =>
+                      entry.section === 'before' && (
+                        <button
+                          type="button"
+                          className="option"
+                          key={entry.position}
+                          aria-current={index === j ? 'step' : undefined}
+                          onClick={() => peek(j)}
+                        >
+                          {details(entry.item, entry.decade).title}
+                          {index === j ? <Bookmark /> : <ChevronRight />}
+                        </button>
+                      ),
+                  )}
+                  <h3>{t.decades}</h3>
+                  {decades.map((entry, i) => (
+                    <details key={entry.title} open={i === decade}>
+                      <summary>
+                        <img className="thumbnail" src={image(i)} alt="" />
+                        <span>
+                          {i + 1}. {entry.title}
+                        </span>
+                      </summary>
                       <button
                         type="button"
-                        className="option"
-                        key={entry.position}
-                        onClick={() => peek(j)}
+                        className="link"
+                        onClick={() => {
+                          setScene(i)
+                          open('story')
+                        }}
                       >
-                        {details(entry.item, entry.decade).title}
-                        <ChevronRight />
+                        {screens.story}
                       </button>
-                    ),
-                )}
-              </>
-            ))}
+                      {steps.map(
+                        (item, j) =>
+                          item.section === 'each' &&
+                          item.decade === i &&
+                          (!item.bead || item.bead === 1) && (
+                            <button
+                              type="button"
+                              className="option"
+                              key={item.position}
+                              aria-current={
+                                index === j || (item.bead && index > j && index < j + 10)
+                                  ? 'step'
+                                  : undefined
+                              }
+                              onClick={() =>
+                                item.bead && index >= j && index < j + 10 ? close() : peek(j)
+                              }
+                            >
+                              {details(item.item, item.decade).title}
+                              {item.bead ? ' × 10' : ''}
+                              {j === index || (item.bead && index > j && index < j + 10) ? (
+                                <Bookmark />
+                              ) : (
+                                <ChevronRight />
+                              )}
+                            </button>
+                          ),
+                      )}
+                    </details>
+                  ))}
+                  {s.active.after.length > 0 && <h3>{t.end}</h3>}
+                  {steps.map(
+                    (entry, j) =>
+                      entry.section === 'after' && (
+                        <button
+                          type="button"
+                          className="option"
+                          key={entry.position}
+                          aria-current={index === j ? 'step' : undefined}
+                          onClick={() => peek(j)}
+                        >
+                          {details(entry.item, entry.decade).title}
+                          {index === j ? <Bookmark /> : <ChevronRight />}
+                        </button>
+                      ),
+                  )}
+                </>
+              )}
+            </>
+          )}
           {screen === 'inspect' && (
             <div className="inspect">
               <p>{t.previewOnly}</p>

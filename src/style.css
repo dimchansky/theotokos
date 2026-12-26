@@ -423,16 +423,9 @@ footer {
 }
 .rail .scene,
 .rail .words {
-  text-align: left;
-  align-items: flex-start;
-  padding-inline: 5% 19%;
-}
-.rail .memory {
-  justify-content: flex-start;
-  text-align: left;
-}
-.rail .divider:after {
-  display: none;
+  /* The strand is pinned to the physical right edge. */
+  padding-left: 5%;
+  padding-right: 19%;
 }
 .rail .verse {
   font-size: calc(clamp(19px, 5.15vw, 24px) * var(--zoom));
@@ -447,10 +440,6 @@ footer {
 .five .words {
   gap: 20px;
   padding-block: 36px;
-}
-.five .full {
-  max-height: min(320px, calc(36 * var(--vh)));
-  margin-bottom: 8px;
 }
 .note {
   white-space: pre-line;
@@ -982,7 +971,7 @@ summary:after {
   font-size: 22px;
   color: var(--accent);
 }
-details[open] summary:after {
+details[open] > summary:after {
   content: "−";
 }
 summary .thumbnail {
