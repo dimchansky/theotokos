@@ -93,6 +93,7 @@ export function Strand({
       type="button"
       className={`strand${vertical ? ' vertical' : ''}${pull ? ' held' : ''}`}
       aria-label={reader.strand(bead)}
+      aria-describedby="strand-hint"
       onPointerDown={(e) => {
         if (gesture.current) {
           cancel()
@@ -131,6 +132,9 @@ export function Strand({
         if (e.detail === 0) move(1)
       }}
     >
+      <span className="speech" id="strand-hint">
+        {vertical ? reader.touchDown : reader.touchAcross}
+      </span>
       <svg
         className="cord"
         aria-hidden="true"

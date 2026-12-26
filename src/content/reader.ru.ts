@@ -81,11 +81,11 @@ export const reader = {
   confirmDelete: 'Удалить это последование из списка? Начатое чтение сохранится.',
   remove: 'Удалить из списка',
   menu: 'Меню',
-  returnText: 'Вернуть текст',
+  returnText: 'Вернуться к обычному виду',
   fiveDone: 'Молитвы прочитаны',
   done: 'Правило завершено',
   last: 'К последней молитве',
-  showText: 'Показать текст молитвы',
+  showText: 'Уменьшить икону',
   iconMode: 'Перед иконой',
 
   back: 'Назад',
@@ -103,4 +103,6 @@ export const reader = {
   progress: (index: number, total: number) => `Шаг ${index} из ${total}`,
   resumeAt: (step: number) => `Продолжить с шага ${step}`,
   strand: (bead: number) => `Чётки. Молитва ${bead} из 10. Отметить прочитанную молитву`,
+  touchAcross: 'Касание слева — назад, справа — далее. Клавиша ввода — далее.',
+  touchDown: 'Касание — далее. Потяните вверх, чтобы вернуться.',
 }
